@@ -1,0 +1,10 @@
+{
+  // Codespace for comparing fluent-ts with real Laravel (decision 0018): PHP and Composer live here,
+  // never on the developer's laptop. Eloquent is installed by tests/fixtures/composer.json.
+  "name": "fluent-ts (Laravel comparison)",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/php:1": { "version": "latest", "installComposer": true }
+  },
+  "postCreateCommand": "cd tests/fixtures && composer install --no-interaction --no-progress"
+}
