@@ -22,3 +22,4 @@ Catat setiap keputusan, temuan, dan catatan kerja di `notes/` (lihat `notes/READ
 ## Git
 
 - Pesan commit **tanpa** baris `Co-Authored-By` atau atribusi Claude lainnya (permintaan pengguna 2026-12-20).
+- Pesan commit mengikuti [Conventional Commits](https://www.conventionalcommits.org/): `feat(scope): ...` untuk fitur baru, `fix(...)` perbaikan bug, `docs(...)` dokumentasi dan catatan, `refactor(...)`, `test(...)`, `chore(...)` (dependency, konfigurasi) (permintaan pengguna 2026-12-20).
