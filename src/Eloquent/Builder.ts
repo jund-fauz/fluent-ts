@@ -22,8 +22,8 @@ export type WhereArgs<T> = {
         | [column: K, operatorOrValue: Operator | T[K], value: T[K]]
 }[keyof T & string]
 
-/** A column the model does not declare: qualified (`users.id`) or a JSON path (`meta->lang`). */
-export type QualifiedColumn = `${string}.${string}` | `${string}->${string}`
+/** A column the model does not declare: qualified (`users.id`) or a JSON path (`meta.lang`). */
+export type QualifiedColumn = `${string}.${string}`
 
 /** Every form of `where` on a model's builder; plain column names are checked against the model. */
 export type ModelWhereArgs<T extends Model> =

@@ -528,7 +528,8 @@ abstract class BaseModel {
             return false
         }
 
-        return this.getFillable().length === 0 && !key.includes('.') && !key.startsWith('_')
+        // Laravel refuses `.` keys here (qualified columns); in fluent-ts `.` is a JSON path, Laravel's `->`, which it allows.
+        return this.getFillable().length === 0 && !key.startsWith('_')
     }
 
     /** ⚠ Laravel also guards columns missing from the table (a schema query); not done here. */
@@ -539,7 +540,11 @@ abstract class BaseModel {
             return false
         }
 
-        return (guarded.length === 1 && guarded[0] === '*') || guarded.some(column => column.toLowerCase() === key.toLowerCase())
+        // A JSON path is guarded with its column: Laravel's schema check (`isGuardableColumn`) refuses `column->path` there.
+        const column = key.split('.')[0]!
+
+        return (guarded.length === 1 && guarded[0] === '*')
+            || guarded.some(each => each.toLowerCase() === key.toLowerCase() || each.toLowerCase() === column.toLowerCase())
     }
 
     totallyGuarded(): boolean {
@@ -608,7 +613,7 @@ abstract class BaseModel {
             value = asJson(value, this.hasCast(key, 'json:unicode'))
         }
 
-        if (key.includes('->')) {
+        if (key.includes('.')) {
             return this.fillJsonAttribute(key, value)
         }
 
@@ -625,9 +630,12 @@ abstract class BaseModel {
         return this
     }
 
-    /** Laravel's `fillJsonAttribute`: `setAttribute('options->theme->dark', true)` sets a path inside a JSON column. */
+    /**
+     * Laravel's `fillJsonAttribute`: `setAttribute('options.theme.dark', true)` sets a path inside a JSON column.
+     * The path uses `.` like JS property access, where Laravel writes `options->theme->dark`.
+     */
     fillJsonAttribute(key: string, value: unknown): this {
-        const [column, ...path] = key.split('->') as [string, ...string[]]
+        const [column, ...path] = key.split('.') as [string, ...string[]]
         const stored = this.attributes[column]
         const current = stored === null || stored === undefined
             ? {}

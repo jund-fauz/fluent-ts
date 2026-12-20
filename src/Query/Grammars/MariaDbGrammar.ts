@@ -97,7 +97,7 @@ export class MariaDbGrammar extends Grammar {
     /** MariaDB/MySQL update joins directly, and accept `order by` and `limit` without joins. */
     override compileUpdate(query: Builder, values: Row): string {
         const table = this.wrapTable(query.from!)
-        const columns = Object.entries(values).map(([column, value]) => `${this.wrap(column)} = ${this.parameter(value)}`).join(', ')
+        const columns = Object.entries(values).map(([column, value]) => `${this.wrap(this.updateColumn(column, true))} = ${this.parameter(value)}`).join(', ')
         const wheres = this.compileWheres(query)
 
         if (query.joins.length > 0) {

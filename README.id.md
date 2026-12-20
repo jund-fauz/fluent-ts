@@ -249,7 +249,7 @@ dalam zona waktu aplikasi (`APP_TIMEZONE` atau `setTimezone()`, default UTC, pad
 fluent-ts memakai `temporal-polyfill` tanpa memasangnya ke global; pakai `temporal` yang diekspor untuk
 cek `instanceof`. Atribut tersembunyi dan terlihat bisa diubah per model: `makeVisible`, `makeHidden`,
 `setHidden`, `setVisible`, `append`, `setAppends`. Path di dalam kolom JSON diisi seperti Laravel:
-`post["options->theme"] = "dark"` atau `fill({ "options->theme": "dark" })`. Cast `hashed` memakai bcrypt
+`post["options.theme"] = "dark"` atau `fill({ "options.theme": "dark" })` (`.` sebagai ganti `->` Laravel). Cast `hashed` memakai bcrypt
 (atau argon, `HASH_DRIVER`) lewat `Bun.password`, dengan format PHP.
 
 ## Koleksi: KArray dan KObject
@@ -342,6 +342,7 @@ hal yang tidak bisa sama:
 - `dd()` mengakhiri proses.
 - Accessor dan mutator berupa method `@attribute`: JavaScript tidak bisa melihat return type `Attribute`
   yang dicari Laravel. Untuk kolom satu kata, sebut nama atributnya: `@attribute("title") titleAttribute()`.
+- Path JSON memakai `.` (`options.theme`), bukan `->` seperti Laravel, di model maupun query. Di query, segmen depan yang berupa nama tabel atau alias di query itu dianggap kualifikasi (`users.options.theme`); kalau bukan, segmen pertama adalah kolom. Update ke path JSON (`json_set`) belum didukung.
 - Tanggal berupa `ZonedDateTime` Temporal, bukan Carbon; `app.timezone` diatur lewat `APP_TIMEZONE` atau `setTimezone()`.
 - Cast enum yang menerima nilai di luar enum melempar `RangeError` (PHP: `ValueError`).
 

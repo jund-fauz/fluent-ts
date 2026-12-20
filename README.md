@@ -249,7 +249,7 @@ in the app time zone (`APP_TIMEZONE` or `setTimezone()`, UTC by default, Laravel
 falls back to `temporal-polyfill` without installing it globally; use the exported `temporal` for
 `instanceof` checks. Hidden and visible attributes can be changed per model: `makeVisible`,
 `makeHidden`, `setHidden`, `setVisible`, `append`, `setAppends`. A path inside a JSON column is set like
-Laravel: `post["options->theme"] = "dark"` or `fill({ "options->theme": "dark" })`. The `hashed` cast
+Laravel: `post["options.theme"] = "dark"` or `fill({ "options.theme": "dark" })` (`.` where Laravel writes `->`). The `hashed` cast
 hashes with bcrypt (or argon, `HASH_DRIVER`) through `Bun.password`, in PHP's format.
 
 ## Collections: KArray and KObject
@@ -341,6 +341,7 @@ things cannot be the same:
 - `dd()` exits the process.
 - Accessors and mutators are `@attribute` methods: JavaScript cannot see the `Attribute` return type
   Laravel looks for. For a one-word column, name the attribute: `@attribute("title") titleAttribute()`.
+- JSON paths use `.` (`options.theme`) where Laravel writes `->`, in models and in queries. In a query, leading steps that name a table or alias of the query qualify the column (`users.options.theme`); otherwise the first step is the column. Updating a JSON path (`json_set`) is not supported yet.
 - Dates are Temporal `ZonedDateTime` values instead of Carbon; `app.timezone` is `APP_TIMEZONE` or `setTimezone()`.
 - An enum cast that gets a value the enum does not have throws `RangeError` (PHP: `ValueError`).
 

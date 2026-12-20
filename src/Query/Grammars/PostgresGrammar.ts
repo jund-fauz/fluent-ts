@@ -1,4 +1,5 @@
 import type { Row } from "../../Database/Driver.ts"
+import { JSON_PATH } from "./scope.ts"
 import type { AnyBuilder as Builder, DateWhereType, Where } from "../Builder.ts"
 import { Grammar, replacePlaceholders, type CompiledStatement } from "./Grammar.ts"
 
@@ -61,7 +62,7 @@ export class PostgresGrammar extends Grammar {
 
     /** `"meta"->'a'->>'b'`: the last step returns text, like Laravel. */
     protected override wrapJsonSelector(value: string): string {
-        const [field, ...segments] = value.split('->')
+        const [field, ...segments] = value.split(JSON_PATH)
         const path = segments.map(segment => (/^\d+$/.test(segment) ? segment : `'${segment.replaceAll("'", "''")}'`))
         const last = path.pop()
 
@@ -70,7 +71,7 @@ export class PostgresGrammar extends Grammar {
 
     /** The same path with `->` only, so the result stays JSON. */
     protected wrapJsonPathForContains(column: string): string {
-        return column.includes('->') ? this.wrapJsonSelector(column).replace(/->>(?=[^>]*$)/, '->') : this.wrapSegments(column)
+        return column.includes(JSON_PATH) ? this.wrapJsonSelector(column).replace(/->>(?=[^>]*$)/, '->') : this.wrapSegments(column)
     }
 
     protected override compileColumns(query: Builder): string {

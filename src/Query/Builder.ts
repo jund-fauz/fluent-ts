@@ -7,6 +7,7 @@ import { LengthAwarePaginator } from "../Pagination/LengthAwarePaginator.ts"
 import { Paginator } from "../Pagination/Paginator.ts"
 import { MultipleRecordsFoundException, RecordNotFoundException, RecordsNotFoundException } from "./Exceptions.ts"
 import type { Grammar } from "./Grammars/Grammar.ts"
+import { inQueryScope } from "./Grammars/scope.ts"
 
 /** A query builder of any row type, e.g. a model builder used as a subquery. */
 export type AnyBuilder = Builder<any, any>
@@ -626,7 +627,7 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
         return this.addMultiColumnWhere(columns, args, 'or', 'or not')
     }
 
-    /** JSON containment; `column` may be a path such as `options->languages`. Not SQLite. */
+    /** JSON containment; `column` may be a path such as `options.languages`. Not SQLite. */
     whereJsonContains(column: string, value: unknown, boolean: Bool = 'and', not = false): this {
         this.wheres.push({ type: 'JsonContains', column, value, not, boolean })
 
@@ -1019,7 +1020,7 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
 
     async exists(): Promise<boolean> {
         this.applyBeforeQueryCallbacks()
-        const row = await this.connection.selectOne(this.grammar.compileExists(this), this.getBindings())
+        const row = await this.connection.selectOne(inQueryScope(this, () => this.grammar.compileExists(this)), this.getBindings())
 
         return row !== null && (row.exists === true || Number(row.exists) === 1)
     }
@@ -1250,13 +1251,13 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
 
         this.applyBeforeQueryCallbacks()
 
-        return this.connection.insert(this.grammar.compileInsert(this, rows), this.insertBindings(rows))
+        return this.connection.insert(inQueryScope(this, () => this.grammar.compileInsert(this, rows)), this.insertBindings(rows))
     }
 
     /** Inserts a row and returns its id: `RETURNING` on PostgreSQL, the driver's last insert id elsewhere. */
     async insertGetId(values: Row, sequence = 'id'): Promise<number | string | bigint | null> {
         const rows = this.normalizeInsert(values) ?? [{}]
-        const sql = this.grammar.compileInsertGetId(this, rows, sequence)
+        const sql = inQueryScope(this, () => this.grammar.compileInsertGetId(this, rows, sequence))
         const bindings = this.insertBindings(rows)
 
         if (this.grammar.insertGetIdUsesReturning) {
@@ -1274,19 +1275,19 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
             return 0
         }
 
-        return this.connection.affectingStatement(this.grammar.compileInsertOrIgnore(this, rows), this.insertBindings(rows))
+        return this.connection.affectingStatement(inQueryScope(this, () => this.grammar.compileInsertOrIgnore(this, rows)), this.insertBindings(rows))
     }
 
     async insertUsing(columns: string[], query: SubQuery): Promise<number> {
         const [sql, bindings] = this.createSub(query)
 
-        return this.connection.affectingStatement(this.grammar.compileInsertUsing(this, columns, sql), bindings)
+        return this.connection.affectingStatement(inQueryScope(this, () => this.grammar.compileInsertUsing(this, columns, sql)), bindings)
     }
 
     async insertOrIgnoreUsing(columns: string[], query: SubQuery): Promise<number> {
         const [sql, bindings] = this.createSub(query)
 
-        return this.connection.affectingStatement(this.grammar.compileInsertOrIgnoreUsing(this, columns, sql), bindings)
+        return this.connection.affectingStatement(inQueryScope(this, () => this.grammar.compileInsertOrIgnoreUsing(this, columns, sql)), bindings)
     }
 
     /**
@@ -1311,7 +1312,7 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
         this.applyBeforeQueryCallbacks()
 
         return this.connection.affectingStatement(
-            this.grammar.compileUpsert(this, rows, [uniqueBy].flat(), columns),
+            inQueryScope(this, () => this.grammar.compileUpsert(this, rows, [uniqueBy].flat(), columns)),
             [...this.insertBindings(rows), ...updateBindings],
         )
     }
@@ -1319,7 +1320,7 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
     async update(values: Row): Promise<number> {
         this.applyBeforeQueryCallbacks()
 
-        return this.connection.update(this.grammar.compileUpdate(this, values), this.grammar.prepareBindingsForUpdate(this, values))
+        return this.connection.update(inQueryScope(this, () => this.grammar.compileUpdate(this, values)), this.grammar.prepareBindingsForUpdate(this, values))
     }
 
     async updateOrInsert(attributes: Row, values: Row | ((exists: boolean) => Row) = {}): Promise<boolean> {
@@ -1361,13 +1362,13 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
 
         this.applyBeforeQueryCallbacks()
 
-        return this.connection.delete(this.grammar.compileDelete(this), this.grammar.prepareBindingsForDelete(this))
+        return this.connection.delete(inQueryScope(this, () => this.grammar.compileDelete(this)), this.grammar.prepareBindingsForDelete(this))
     }
 
     async truncate(): Promise<void> {
         this.applyBeforeQueryCallbacks()
 
-        for (const { sql, bindings, optional } of this.grammar.compileTruncate(this)) {
+        for (const { sql, bindings, optional } of inQueryScope(this, () => this.grammar.compileTruncate(this))) {
             // SQLite only has sqlite_sequence after a table with AUTOINCREMENT was created.
             await this.connection.statement(sql, bindings).catch(error => {
                 if (!optional) throw error
@@ -1380,7 +1381,7 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
     toSql(): string {
         this.applyBeforeQueryCallbacks()
 
-        return this.grammar.compileSelect(this)
+        return inQueryScope(this, () => this.grammar.compileSelect(this))
     }
 
     toRawSql(): string {
@@ -1568,7 +1569,8 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
     protected createSub(query: SubQuery): [string, unknown[]] {
         const builder = this.toSubQueryBuilder(query)
 
-        return [builder.toSql(), builder.getBindings()]
+        // The outer tables stay in scope: a correlated subquery may name them (`users.id`).
+        return [inQueryScope(this, () => builder.toSql()), builder.getBindings()]
     }
 
     protected whereSub(column: Column, operator: string, query: SubQuery, boolean: Bool): this {

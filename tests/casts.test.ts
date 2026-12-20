@@ -170,7 +170,7 @@ ours['freshTimestampString'] = full().freshTimestampString()
 ours['fromDateTime date only'] = full().fromDateTime('2026-12-20')
 ours['serialize now'] = new Probe().setRawAttributes({ created_at: now }, true).toArray().created_at
 
-// hashed (bcrypt, 12 rounds), JSON paths and the app time zone.
+// hashed (bcrypt, 12 rounds), JSON paths (`meta.a` here, `meta->a` in Laravel) and the app time zone.
 const bcrypt = (cost: number) => Bun.password.hashSync('x', { algorithm: 'bcrypt', cost }).replace(/^\$2b\$/, '$2y$')
 ours['hashed plain'] = (() => { const h = store('pw', 'secret') as string; return [h.slice(0, 7), Bun.password.verifySync('secret', h)] })()
 ours['hashed kept'] = (() => { const h = bcrypt(10); return store('pw', h) === h })()
@@ -182,17 +182,17 @@ const fill = (stored: string | null, key: string, value: unknown) => {
     m.setAttribute(key, value)
     return m.getAttributes().meta
 }
-ours['json path new'] = fill(null, 'meta->a->b', 1)
-ours['json path existing'] = fill('{"a":1,"c":"x/y é"}', 'meta->a', 2)
-ours['json path scalar step'] = fill('{"a":5}', 'meta->a->b', 1)
-ours['json path list index'] = fill('[1,2]', 'meta->0', 9)
-ours['json path new list'] = fill(null, 'meta->0', 'x')
-ours['json path array value'] = fill('{"a":1}', 'meta->tags', ['x', 'y/z'])
-ours['json path fill'] = (() => { const m = new Probe(); m.fill({ 'meta->a': true }); return m.getAttributes() })()
+ours['json path new'] = fill(null, 'meta.a.b', 1)
+ours['json path existing'] = fill('{"a":1,"c":"x/y é"}', 'meta.a', 2)
+ours['json path scalar step'] = fill('{"a":5}', 'meta.a.b', 1)
+ours['json path list index'] = fill('[1,2]', 'meta.0', 9)
+ours['json path new list'] = fill(null, 'meta.0', 'x')
+ours['json path array value'] = fill('{"a":1}', 'meta.tags', ['x', 'y/z'])
+ours['json path fill'] = (() => { const m = new Probe(); m.fill({ 'meta.a': true }); return m.getAttributes() })()
 ours['json path encrypted'] = (() => {
     const m = new Probe().mergeCasts({ meta: 'encrypted:array' })
     m.setAttribute('meta', { a: 1 })
-    m.setAttribute('meta->b', 2)
+    m.setAttribute('meta.b', 2)
     return m.getAttribute('meta')
 })()
 ours['store json escapes'] = store('arr', { u: 'https://x/é' })

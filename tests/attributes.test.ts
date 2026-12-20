@@ -252,3 +252,27 @@ describe('dates', () => {
         expect(byId.toJSON()).toEqual({ 1: 'ANA' })
     })
 })
+
+describe("JSON paths with '.'", () => {
+    class Settings extends Model {
+        static override table = 'settings'
+        static override casts = { options: 'array' }
+        static override guarded = ['secret']
+    }
+
+    test("setAttribute, fill and property assignment write inside the JSON column", () => {
+        const model = new Settings()
+        model.setAttribute('options.theme.dark', true)
+        model.fill({ 'options.lang': 'id' })
+        ;(model as unknown as Record<string, unknown>)['options.size'] = 2
+
+        expect(model.getAttributes()).toEqual({ options: '{"theme":{"dark":true},"lang":"id","size":2}' })
+    })
+
+    test("a path is guarded with its column", () => {
+        const model = new Settings().fill({ 'secret.admin': true, 'options.a': 1 })
+
+        expect(model.getAttributes()).toEqual({ options: '{"a":1}' })
+        expect(model.isGuarded('secret.admin')).toBe(true)
+    })
+})

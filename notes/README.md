@@ -39,6 +39,7 @@ Jebakan yang sudah pernah ditemui (bun, Windows, shell, driver database) dicatat
 | [0016](decisions/0016-bun-first-class.md) | Bun adalah runtime first-class | Diterima |
 | [0017](decisions/0017-cast-accessor-serialisasi-fase-3.md) | Cast, accessor/mutator, dan serialisasi (fase 3) | Diterima |
 | [0018](decisions/0018-uji-banding-laravel-asli.md) | Perilaku dibandingkan dengan Laravel asli (PHP lokal atau Codespace) | Diterima |
+| [0019](decisions/0019-path-json-pakai-titik.md) | Path JSON memakai `.` (model dan query builder) | Diterima |
 
 ## Rencana
 
