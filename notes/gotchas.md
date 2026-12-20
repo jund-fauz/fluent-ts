@@ -1,0 +1,50 @@
+# Jebakan yang sudah pernah ditemui
+
+Baca file ini sebelum mulai kerja, supaya masalah yang sama tidak dipecahkan ulang. Setiap kali menemukan jebakan baru (perintah yang gagal dengan cara yang tidak jelas, perilaku alat yang aneh, atau solusi yang butuh beberapa kali coba), tambahkan di sini: gejala, sebab, dan cara yang benar.
+
+## Bun
+
+- **`mkdir('.', { recursive: true })` melempar `EEXIST` di bun Windows.** Gejala: `make:model User --dir .` selalu gagal. Cara yang benar: `mkdir(resolve(dir), { recursive: true })`.
+- **`bun test` menghitung hook `beforeAll`/`afterAll` dalam `describe.skipIf` sebagai tes yang di-skip.** Satu `describe` dengan 5 tes dan 2 hook muncul sebagai 7 skip. Jangan menghitung jumlah tes database dari angka skip.
+- **`bun test` hanya mencetak tes yang gagal.** Untuk tahu tes database benar-benar jalan, bandingkan jumlah `pass` dengan dan tanpa URL di env.
+- **`Bun.sql` menentukan adapter dari skema URL:** `mysql://` dan `mysql2://` jadi `mysql`, `mariadb://` jadi `mariadb`. Server Layerbase memberi URL `mysql://...?ssl-mode=REQUIRED`; untuk tes MariaDB tulis ulang jadi `mariadb://...?sslmode=require`.
+- **`bun add -g neon` memblokir satu skrip postinstall.** CLI tetap berfungsi (`neon --version` 9.22.2).
+
+- **`bun file.ts` tidak memuat `.env.test.local`**, hanya `bun test` yang memuatnya. Untuk skrip coba-coba: `bun --env-file=.env.test.local file.ts`. Tanpa itu, `new SQL(undefined)` diam-diam mencoba PostgreSQL lokal dan gagal "Failed to connect".
+- **`Bun.sql` SQLite tidak bisa `reserve()`** ("This adapter doesn't support connection reservation"). `BunDriver.reserve()` mengembalikan koneksi tunggal itu sendiri.
+- **PostgreSQL lewat `Bun.sql`: string ke kolom `jsonb`/`json` tersimpan sebagai string JSON** (`jsonb_typeof` = `string`, `meta->>'lang'` = null) kalau prepared statement di-cache (default). Sebab: bun tahu tipe parameter dari server lalu meng-`JSON.stringify` string itu. Cara yang benar: `new SQL(url, { prepare: false })` (default di `BunDriver`), atau cast `?::text::jsonb`.
+- **PostgreSQL menolak lock dengan agregat** (`FOR SHARE is not allowed with aggregate functions`): `sharedLock().count()` gagal, di Laravel juga. Pakai `get()`.
+- **Layerbase kadang memutus koneksi di tengah tes** (`MySQLError: Connection closed`, tes jalan ~25 detik lalu gagal). Jalankan ulang; kalau berulang, baru telusuri.
+- **PostgreSQL lewat `Bun.sql`: `count(*)` (bigint) dikembalikan sebagai string**, dan `lastInsertRowid` selalu `null`. MariaDB mengembalikan id baris **pertama** dari insert banyak baris.
+
+## Database uji coba
+
+- **Layerbase lambat sekitar 270 ms per query** (server di luar negeri). Tes database dengan belasan query melewati batas default `bun test` 5 detik; `tests/database.test.ts` memakai `setDefaultTimeout(30_000)`.
+- **Neon bisa memutus koneksi pertama setelah tidur** ("terminating connection due to administrator command", kode `57P01`). Jalankan ulang tesnya; kalau sering, tambahkan query pemanasan.
+- **Kedua database uji coba tidur saat idle** (paket gratis, tidak bisa dimatikan):
+
+  | | Tidur setelah idle | Bangun | Kalau lama tidak dipakai |
+  | --- | --- | --- | --- |
+  | Neon (PostgreSQL) | 5 menit | otomatis saat ada koneksi | tidak pernah dihapus atau dijeda |
+  | Layerbase (MariaDB) | **30 menit** tanpa koneksi | otomatis saat ada koneksi, katanya sekitar 3 detik | tidur 14 hari berturut-turut → **diarsipkan** (7 hari kalau belum pernah dipakai); dipulihkan dari dashboard, sekitar 10–30 detik, data tetap ada |
+
+  Diukur 2026-12-20: query pertama sekitar 2,1 detik (Layerbase) dan 2,5 detik (Neon), query berikutnya sekitar 270–290 ms. Angka pertama sudah termasuk koneksi TLS baru, jadi tidak membuktikan database sedang tidur. Dampaknya ke tes: `beforeAll` pertama lambat, jadi jangan menurunkan `setDefaultTimeout(30_000)` di `tests/database.test.ts`. Kalau tes Layerbase gagal tersambung setelah lama tidak dipakai, cek dulu apakah database-nya diarsipkan.
+  Sumber: [Neon pricing](https://neon.com/pricing), [Layerbase MariaDB](https://layerbase.com/db/mariadb) (dibaca 2026-12-20).
+
+## Model (Proxy)
+
+- **Kolom model wajib `declare`.** Class field (`name: string` atau `name = ''`) jadi properti sendiri di setiap instance dan menutupi atribut dari database, karena Proxy membaca properti yang ada lebih dulu. Lihat [0008](decisions/0008-atribut-model-lewat-proxy.md).
+- **Jangan pakai field `#private` di `Model`.** Method dipanggil dengan `this` = Proxy, dan `#field` lewat Proxy melempar TypeError.
+
+## Git
+
+- **`git rm --cached -r .` mengosongkan index**, file yang sudah di-commit jadi tercatat "dihapus". Pulihkan dengan `git reset -q`; file di disk tidak tersentuh.
+
+## Shell dan Windows
+
+- **`cmd //c start "" chrome "<url>"` memotong URL di karakter `&`** dan mencoba menjalankan sisanya sebagai perintah. Buka URL lewat PowerShell: `U="$url" powershell.exe -NoProfile -Command 'Start-Process chrome -ArgumentList $env:U'`.
+
+## Neon CLI
+
+- **`neon connection-string` gagal "Not signed in ... no terminal to start a browser sign-in".** Jalankan `neon login` di latar belakang, ambil Auth URL dari output-nya, dan buka di browser pengguna (lihat jebakan `&` di atas). Tunggu sampai proses `neon login` selesai.
+- **Jangan menampilkan connection string.** Simpan langsung ke `.env.test.local` dari variabel shell, dan samarkan password di log (`sed 's/:[^:@/]*@/:***@/g'`).
