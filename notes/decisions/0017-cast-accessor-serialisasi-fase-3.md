@@ -29,7 +29,12 @@ Fase 3 di [rencana](../rencana-eloquent.md): `casts`, accessor/mutator, dan seri
 
 - `user.created_at` sekarang `ZonedDateTime`, bukan string atau `Date`.
 - Membaca atribut memanggil method `@attribute` setiap kali (Laravel juga). Daftar method per class di-cache.
-- Belum dibuat: cast `hashed`, mengisi path JSON (`options->enabled`), `Model.timezone` (selalu UTC), `AsStringable`, `AsEnumCollection`, dan relasi di `toArray` (fase 5).
+- Belum dibuat: `AsStringable`, `AsEnumCollection`, dan relasi di `toArray` (fase 5).
+- Ditambahkan atas permintaan pengguna (2026-12-20, "samakan dg laravel"):
+  - **Cast `hashed`**: `BunHasher` (bcrypt 12 rounds, atau `argon`/`argon2id` lewat `HASH_DRIVER`, `BCRYPT_ROUNDS`) di atas `Bun.password`. Hash bcrypt ditulis `$2y$` seperti `password_hash` PHP. Nilai yang sudah berupa hash dipertahankan kalau konfigurasinya tidak lebih kuat dari hasher; kalau lebih kuat, melempar `Error` (PHP: `RuntimeException`). `Model.hashUsing()` untuk runtime lain.
+  - **Path JSON**: `setAttribute('options->theme', v)`, `fill({ 'options->theme': v })`, dan `model['options->theme'] = v`, mengikuti `fillJsonAttribute` dan `Arr::set` (langkah yang hilang atau skalar jadi objek, kolom encrypted ikut dienkripsi).
+  - **JSON seperti `json_encode` PHP**: `/` jadi `\/`, non-ASCII jadi `\uXXXX`, objek dengan key `0..n-1` jadi list. Cast `json:unicode` tidak meng-escape unicode. ⚠ Objek kosong tetap `{}` (PHP menulis `[]`), supaya nilai JS tidak berubah bentuk.
+  - **Zona waktu aplikasi**: `APP_TIMEZONE` (default UTC) atau `setTimezone()`, padanan `app.timezone`. Nilai tanpa zona, timestamp angka, dan `freshTimestamp()` memakai zona ini. `Date` dari driver dibaca sebagai jam dinding field UTC-nya, karena begitulah `Bun.sql` mengembalikan kolom `datetime`.
 - Di PostgreSQL, `jsonb` mengurutkan ulang key, jadi objek sama dengan urutan berbeda terhitung berubah untuk cast `array`. Laravel juga begitu.
 
 ## Dampak ke API publik/SemVer

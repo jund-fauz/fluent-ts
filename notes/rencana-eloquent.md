@@ -65,7 +65,7 @@ Selesai 2026-12-20, lihat [0010](decisions/0010-model-inti-fase-2.md). Builder m
 - [x] Accessor dan mutator (padanan `Attribute::make(get, set)`). **⚠ beda dari PHP:** method ditandai decorator `@attribute`, karena JS tidak bisa membaca return type.
 - [x] Serialisasi: `toArray`, `toJSON` (dipanggil otomatis oleh `JSON.stringify`), `hidden`, `visible`, `appends`, `makeHidden`/`makeVisible`, `setHidden`, format tanggal di JSON.
 
-Selesai 2026-12-20, lihat [0017](decisions/0017-cast-accessor-serialisasi-fase-3.md). Perilaku dicocokkan dengan Eloquent 12.77.0 ([0018](decisions/0018-uji-banding-laravel-asli.md)). Belum: cast `hashed`, isi path JSON (`options->enabled`), zona waktu selain UTC.
+Selesai 2026-12-20, lihat [0017](decisions/0017-cast-accessor-serialisasi-fase-3.md). Perilaku dicocokkan dengan Eloquent 12.77.0 ([0018](decisions/0018-uji-banding-laravel-asli.md)). Cast `hashed`, isi path JSON (`options->enabled`), dan zona waktu aplikasi (`APP_TIMEZONE`) menyusul di hari yang sama.
 
 ## Fase 4: Collection
 

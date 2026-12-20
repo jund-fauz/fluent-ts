@@ -239,16 +239,18 @@ await Post.withCasts({ price: "float" }).get()
 
 Semua cast bawaan Laravel tersedia: `int`, `float`, `decimal:<n>`, `string`, `bool`,
 `array`/`json`/`object`, `collection`, `date`, `datetime`, `immutable_datetime`, `datetime:<format>`,
-`timestamp`, `encrypted` dan `encrypted:array|collection|json|object`, enum, dan class cast
+`timestamp`, `hashed`, `json:unicode`, `encrypted` dan `encrypted:array|collection|json|object`, enum, dan class cast
 (`CastsAttributes`, `CastsInboundAttributes`, `Castable`, `[Class, ...args]`, `AsCollection`,
 `AsArrayObject`, `AsEncryptedCollection`, `AsEncryptedArrayObject`). Perilakunya sama dengan Eloquent 12:
 tesnya membandingkan 113 kasus dengan keluaran Eloquent asli.
 
 Tanggal berupa `ZonedDateTime` dari [Temporal](https://tc39.es/proposal-temporal/docs/) (padanan Carbon),
-dalam UTC; `created_at` dan `updated_at` juga dibaca sebagai tanggal. Di runtime tanpa `Temporal`,
+dalam zona waktu aplikasi (`APP_TIMEZONE` atau `setTimezone()`, default UTC, padanan `app.timezone`); `created_at` dan `updated_at` juga dibaca sebagai tanggal. Di runtime tanpa `Temporal`,
 fluent-ts memakai `temporal-polyfill` tanpa memasangnya ke global; pakai `temporal` yang diekspor untuk
 cek `instanceof`. Atribut tersembunyi dan terlihat bisa diubah per model: `makeVisible`, `makeHidden`,
-`setHidden`, `setVisible`, `append`, `setAppends`.
+`setHidden`, `setVisible`, `append`, `setAppends`. Path di dalam kolom JSON diisi seperti Laravel:
+`post["options->theme"] = "dark"` atau `fill({ "options->theme": "dark" })`. Cast `hashed` memakai bcrypt
+(atau argon, `HASH_DRIVER`) lewat `Bun.password`, dengan format PHP.
 
 ## Koleksi: KArray dan KObject
 
@@ -340,7 +342,7 @@ hal yang tidak bisa sama:
 - `dd()` mengakhiri proses.
 - Accessor dan mutator berupa method `@attribute`: JavaScript tidak bisa melihat return type `Attribute`
   yang dicari Laravel. Untuk kolom satu kata, sebut nama atributnya: `@attribute("title") titleAttribute()`.
-- Tanggal berupa `ZonedDateTime` Temporal, bukan Carbon, dan selalu UTC (belum ada `app.timezone`).
+- Tanggal berupa `ZonedDateTime` Temporal, bukan Carbon; `app.timezone` diatur lewat `APP_TIMEZONE` atau `setTimezone()`.
 - Cast enum yang menerima nilai di luar enum melempar `RangeError` (PHP: `ValueError`).
 
 Setiap perbedaan dicatat di [notes/decisions](notes/decisions) beserta alasannya.

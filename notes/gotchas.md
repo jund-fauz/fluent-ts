@@ -61,6 +61,9 @@ Baca file ini sebelum mulai kerja, supaya masalah yang sama tidak dipecahkan ula
 
 - **`git rm --cached -r .` mengosongkan index**, file yang sudah di-commit jadi tercatat "dihapus". Pulihkan dengan `git reset -q`; file di disk tidak tersentuh.
 
+- **`Date` dari driver dibaca sebagai jam dinding field UTC-nya, bukan sebagai instant.** `Bun.sql` mengembalikan kolom `datetime` tanpa zona sebagai `Date` UTC, padahal isinya jam dinding zona aplikasi. Dengan `APP_TIMEZONE` selain UTC, `new Date()` buatan sendiri ikut dibaca begitu (bergeser), jadi pakai Temporal untuk nilai buatan sendiri. Kolom pg `timestamptz` juga terkena.
+- **`Bun.password` menulis bcrypt dengan awalan `$2b$`**, PHP `$2y$` (algoritmanya sama). `BunHasher` mengganti awalannya, dan `Bun.password.verify` menerima keduanya.
+
 ## Laravel pembanding
 
 - **Jangan pasang Composer atau Laravel di laptop** (aturan pengguna, storage). Pembanding Eloquent jalan di Codespace, lihat `tests/fixtures/README.md`. Pernah terlanjur dipasang di scratchpad lalu dihapus (2026-12-20).
