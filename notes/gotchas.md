@@ -66,6 +66,8 @@ Baca file ini sebelum mulai kerja, supaya masalah yang sama tidak dipecahkan ula
 
 ## Laravel pembanding
 
+- **Feature `ghcr.io/devcontainers/features/php` dengan `version: latest` gagal** dan Codespace jatuh ke *recovery container* (Alpine, tanpa PHP; `gh codespace list` lama di "Provisioning"). Sebabnya: feature itu mengompilasi PHP dari source (lebih dari 10 menit), "latest" memilih PHP 8.6.1, dan ekstensinya hanya mendukung versi di bawah 8.6. Cara yang benar: image jadi `mcr.microsoft.com/devcontainers/php:8.4` + feature `sshd` (tanpa sshd, `gh codespace ssh` tidak bisa). Kalau `devcontainer.json` diubah, hapus lalu buat ulang Codespace-nya, karena `rebuild` memakai checkout lama.
+
 - **Jangan pasang Composer atau Laravel di laptop** (aturan pengguna, storage). Pembanding Eloquent jalan di Codespace, lihat `tests/fixtures/README.md`. Pernah terlanjur dipasang di scratchpad lalu dihapus (2026-12-20).
 - **Skrip pembanding butuh `tests/fixtures/vendor/`**, yang hanya ada di Codespace setelah `composer install` (otomatis lewat `.devcontainer`).
 
