@@ -201,5 +201,55 @@
     "id cast": 5,
     "freshTimestampString": "2026-12-20 14:18:26",
     "fromDateTime date only": "2026-12-20 00:00:00",
-    "serialize now": "2026-12-20T14:18:26.123456Z"
+    "serialize now": "2026-12-20T14:18:26.123456Z",
+    "hashed plain": [
+        "$2y$12$",
+        true
+    ],
+    "hashed kept": true,
+    "hashed stronger": {
+        "throws": "RuntimeException"
+    },
+    "hashed argon": {
+        "throws": "RuntimeException"
+    },
+    "hashed null": null,
+    "json path new": "{\"a\":{\"b\":1}}",
+    "json path existing": "{\"a\":2,\"c\":\"x\\/y \\u00e9\"}",
+    "json path scalar step": "{\"a\":{\"b\":1}}",
+    "json path list index": "[9,2]",
+    "json path new list": "[\"x\"]",
+    "json path array value": "{\"a\":1,\"tags\":[\"x\",\"y\\/z\"]}",
+    "json path fill": {
+        "meta": "{\"a\":true}"
+    },
+    "json path encrypted": {
+        "a": 1,
+        "b": 2
+    },
+    "store json escapes": "{\"u\":\"https:\\/\\/x\\/\\u00e9\"}",
+    "store json unicode": "{\"u\":\"https:\\/\\/x\\/\u00e9\"}",
+    "get json unicode": {
+        "u": "\u00e9"
+    },
+    "tz get datetime": {
+        "date": "2026-12-20T14:18:26.000000+07:00"
+    },
+    "tz get date": {
+        "date": "2026-12-20T00:00:00.000000+07:00"
+    },
+    "tz get created_at": {
+        "date": "2026-12-20T14:18:26.000000+07:00"
+    },
+    "tz get timestamp number": {
+        "date": "2026-12-20T21:18:26.000000+07:00"
+    },
+    "tz get zulu": {
+        "date": "2026-12-20T14:18:26.000000+00:00"
+    },
+    "tz array datetime": "2026-12-20T07:18:26.000000Z",
+    "tz store timestamp number": "2026-12-20 21:18:26",
+    "tz store zulu": "2026-12-20 14:18:26",
+    "tz timestamp cast": 1797751106,
+    "tz dirty same instant other offset": true
 }

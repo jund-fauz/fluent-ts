@@ -242,7 +242,7 @@ Every built-in cast of Laravel is there: `int`, `float`, `decimal:<n>`, `string`
 `timestamp`, `hashed`, `json:unicode`, `encrypted` and `encrypted:array|collection|json|object`, enums, and cast classes
 (`CastsAttributes`, `CastsInboundAttributes`, `Castable`, `[Class, ...args]`, `AsCollection`,
 `AsArrayObject`, `AsEncryptedCollection`, `AsEncryptedArrayObject`). They behave like Eloquent 12: the
-tests compare 113 cases with the output of Eloquent itself.
+tests compare 139 cases with the output of Eloquent itself.
 
 Dates are [Temporal](https://tc39.es/proposal-temporal/docs/) `ZonedDateTime` values, Laravel's Carbon,
 in the app time zone (`APP_TIMEZONE` or `setTimezone()`, UTC by default, Laravel's `app.timezone`); `created_at` and `updated_at` read as dates too. On a runtime without `Temporal`, fluent-ts

@@ -1,5 +1,5 @@
 <?php
-// Expected values for tests/casts.test.ts, from Eloquent (illuminate/database 12.77.0, PHP 8.5).
+// Expected values for tests/casts.test.ts, from Eloquent (illuminate/database 12.77.0, PHP 8.4 in the Codespace).
 // Run in the Codespace only, see tests/fixtures/README.md (decision 0018).
 require __DIR__.'/vendor/autoload.php';
 date_default_timezone_set('UTC');

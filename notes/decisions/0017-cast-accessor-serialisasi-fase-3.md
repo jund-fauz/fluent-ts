@@ -5,7 +5,7 @@
 
 ## Konteks
 
-Fase 3 di [rencana](../rencana-eloquent.md): `casts`, accessor/mutator, dan serialisasi (`toArray`, `toJSON`, `hidden`, `visible`, `appends`). Tanggal memakai Temporal ([0015](0015-tanggal-pakai-temporal.md)). Perilaku dicocokkan dengan Eloquent asli ([0018](0018-uji-banding-laravel-asli.md)): `tests/fixtures/laravel-casts.php` dijalankan di illuminate/database 12.77.0, dan hasilnya (`laravel-casts.json`) jadi nilai harapan `tests/casts.test.ts` (113 skenario, semuanya sama).
+Fase 3 di [rencana](../rencana-eloquent.md): `casts`, accessor/mutator, dan serialisasi (`toArray`, `toJSON`, `hidden`, `visible`, `appends`). Tanggal memakai Temporal ([0015](0015-tanggal-pakai-temporal.md)). Perilaku dicocokkan dengan Eloquent asli ([0018](0018-uji-banding-laravel-asli.md)): `tests/fixtures/laravel-casts.php` dijalankan di illuminate/database 12.77.0, dan hasilnya (`laravel-casts.json`) jadi nilai harapan `tests/casts.test.ts` (113 skenario, lalu 139 setelah `hashed`, path JSON, dan zona waktu; semuanya sama).
 
 ## Keputusan
 

@@ -242,7 +242,7 @@ Semua cast bawaan Laravel tersedia: `int`, `float`, `decimal:<n>`, `string`, `bo
 `timestamp`, `hashed`, `json:unicode`, `encrypted` dan `encrypted:array|collection|json|object`, enum, dan class cast
 (`CastsAttributes`, `CastsInboundAttributes`, `Castable`, `[Class, ...args]`, `AsCollection`,
 `AsArrayObject`, `AsEncryptedCollection`, `AsEncryptedArrayObject`). Perilakunya sama dengan Eloquent 12:
-tesnya membandingkan 113 kasus dengan keluaran Eloquent asli.
+tesnya membandingkan 139 kasus dengan keluaran Eloquent asli.
 
 Tanggal berupa `ZonedDateTime` dari [Temporal](https://tc39.es/proposal-temporal/docs/) (padanan Carbon),
 dalam zona waktu aplikasi (`APP_TIMEZONE` atau `setTimezone()`, default UTC, padanan `app.timezone`); `created_at` dan `updated_at` juga dibaca sebagai tanggal. Di runtime tanpa `Temporal`,
