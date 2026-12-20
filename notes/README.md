@@ -44,6 +44,7 @@ Jebakan yang sudah pernah ditemui (bun, Windows, shell, driver database) dicatat
 ## Rencana
 
 - [Perilaku Eloquent (Laravel)](rencana-eloquent.md): langkah migrasi kode supaya perilaku fluent-ts sama dengan Eloquent, per fase.
+- [Rencana fase 4: Collection](rencana-fase-4-collection.md): method Collection Laravel di `KArray`/`KObject` dan class `Models`; menunggu keputusan nama yang bentrok.
 
 ## Jurnal
 
