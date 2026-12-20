@@ -40,6 +40,7 @@ Jebakan yang sudah pernah ditemui (bun, Windows, shell, driver database) dicatat
 | [0017](decisions/0017-cast-accessor-serialisasi-fase-3.md) | Cast, accessor/mutator, dan serialisasi (fase 3) | Diterima |
 | [0018](decisions/0018-uji-banding-laravel-asli.md) | Perilaku dibandingkan dengan Laravel asli (PHP lokal atau Codespace) | Diterima |
 | [0019](decisions/0019-path-json-pakai-titik.md) | Path JSON memakai `.` (model dan query builder) | Diterima |
+| [0020](decisions/0020-models-collection.md) | `Models`: koleksi model (padanan Eloquent Collection) turunan `KArray` | Diterima (nama dan `find` dari pengguna), dua nama menunggu keputusan |
 
 ## Rencana
 
@@ -49,3 +50,4 @@ Jebakan yang sudah pernah ditemui (bun, Windows, shell, driver database) dicatat
 ## Jurnal
 
 - [2026-12-20](journal/2026-12-20.md): Builder, `make:model`, koneksi `Bun.sql`, tes ke Neon dan Layerbase, fase 0 rencana Eloquent.
+- [2026-12-21](journal/2026-12-21.md): Fase 4, class `Models`.

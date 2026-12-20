@@ -57,6 +57,13 @@ Baca file ini sebelum mulai kerja, supaya masalah yang sama tidak dipecahkan ula
 - **Kolom model wajib `declare`.** Class field (`name: string` atau `name = ''`) jadi properti sendiri di setiap instance dan menutupi atribut dari database, karena Proxy membaca properti yang ada lebih dulu. Lihat [0008](decisions/0008-atribut-model-lewat-proxy.md).
 - **Jangan pakai field `#private` di `Model`.** Method dipanggil dengan `this` = Proxy, dan `#field` lewat Proxy melempar TypeError.
 
+## Models (koleksi)
+
+- **Turunan `Array` memakai `Symbol.species`:** `map`, `filter`, `slice` pada `Models` membuat `new Models(n)`. Di dalam `Models` jangan memakai `this.filter`/`this.map` untuk hasil perantara; pakai loop atau `Array.from(this, ...)` supaya hasil perantara tetap array biasa. `Models.fromModels(items)` untuk membuat koleksi.
+- **Objek JS mengurutkan key bilangan bulat naik**, PHP mempertahankan urutan sisip. Untuk `diff`/`merge`/`only` pakai `Map` berkunci string; `getDictionary()` (`KObject`) tetap terurut naik.
+- **Worktree git baru tidak punya `node_modules` dan `.env.test.local`** (di-ignore git). Jalankan `bun install --frozen-lockfile` dan salin `.env.test.local` dari repo utama.
+- **`expect(models.find(2)).toBe(models[1])` ditolak tsc** karena `noUncheckedIndexedAccess`: tulis `models[1]!`.
+
 ## Git
 
 - **`git rm --cached -r .` mengosongkan index**, file yang sudah di-commit jadi tercatat "dihapus". Pulihkan dengan `git reset -q`; file di disk tidak tersentuh.

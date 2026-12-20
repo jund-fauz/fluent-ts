@@ -40,6 +40,7 @@ const page = await User.where("name", "like", "J%").paginate(15)
 - [Model](#model)
 - [Cast, accessor, dan serialisasi](#cast-accessor-dan-serialisasi)
 - [Koleksi: KArray dan KObject](#koleksi-karray-dan-kobject)
+- [Koleksi model: Models](#koleksi-model-models)
 - [Transaksi](#transaksi)
 - [CLI](#cli)
 - [Beda dari Laravel](#beda-dari-laravel)
@@ -162,7 +163,7 @@ di model mengecek nama kolom dan type nilainya:
 
 ```ts
 const post = await Post.find(1)                    // Post | null
-const posts = await Post.find([1, 2])              // KArray<Post>
+const posts = await Post.find([1, 2])              // Models<Post>
 await Post.findOrFail(1)                           // melempar ModelNotFoundException
 await Post.where("title", "like", "%bun%").latest().first()
 await Post.firstWhere("title", "Hello")
@@ -304,6 +305,41 @@ Dengan `boolean`, method array langsung bisa dipakai; untuk method KArray atau K
 biasa, dan method KArray gagal saat runtime.
 
 Mengimpor j-kompact menambah method `asKArray`, `lazyFlat`, dan `delete` ke `Array.prototype`.
+
+## Koleksi model: Models
+
+Query model mengembalikan `Models` di tempat Laravel mengembalikan Eloquent Collection: `get`, `all`,
+`find([...])`, `findMany`, `findOrFail([...])`, `hydrate`, `fromQuery`, isi `chunk`/`each`, dan item paginator
+(`getCollection()`). `Models<M>` turunan `KArray<M>`, jadi tetap array dengan semua method KArray (lihat
+[Koleksi](#koleksi-karray-dan-kobject)), ditambah method Eloquent Collection di bawah. Dengan
+`returnPlainObject` hasilnya tetap array biasa (type `ModelsResult<T>`, mengikuti `FluentConfig` seperti
+`CollectionResult`). `newCollection(models)` pada model adalah kaitnya: timpa untuk mengembalikan turunan `Models`.
+
+```ts
+const posts = await Post.orderBy("id").get()       // Models<Post>
+posts.find(2)                                      // Post dengan key 2, atau null
+posts.find(post => post.title === "Hi")            // callback = Array.prototype.find: Post | undefined
+posts.find([1, 2])                                 // Models<Post>
+posts.findOrFail([1, 9])                           // melempar ModelNotFoundException
+posts.modelKeys()                                  // [1, 2, 3]
+await posts.fresh()                                // model yang sama dibaca ulang; yang sudah dihapus dibuang
+posts.toQuery().update({ title: "x" })             // where id in (...); melempar untuk class model campuran
+posts.makeHidden("body").append("excerpt").toArray()
+posts.contains(2) // atau model, callback, ("title", "Hi"), ("id", ">", 1)
+posts.diff(others) // intersect, only([1, 2]), merge(others): dibandingkan lewat primary key
+```
+
+Ada juga: `findOrFail`, `getDictionary` (`KObject` per key), `makeVisible`, `mergeVisible`, `mergeHidden`,
+`setVisible`, `setHidden`, `setAppends`, `withoutAppends`, `doesntContain`, `toJSON`.
+
+⚠ Beda dari Laravel:
+- `find` dengan callback tetap perilaku JavaScript (`undefined` kalau tidak ada); dengan key hasilnya `null`
+  kalau tidak ada, seperti `Model.find`.
+- `unique` dan `except` **tidak** ditimpa: `KArray` sudah punya (per nilai dan per field), jadi tidak
+  membandingkan primary key. Pakai `only`, `diff`, atau `getDictionary` untuk itu.
+- `filter`/`slice` dan sejenisnya mengembalikan `Models` (species array), `map` juga, walau callback-nya
+  mengembalikan bukan model; panggil `modelKeys` dan method model lain hanya pada daftar model.
+- `fresh` menerima argumen relasi tapi mengabaikannya sampai relasi ada (fase 5); `load*` menyusul di sana.
 
 ## Transaksi
 
