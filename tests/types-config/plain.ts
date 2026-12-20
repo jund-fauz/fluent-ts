@@ -13,6 +13,8 @@ export async function plainResults() {
     const list: User[] = users
     // @ts-expect-error a plain array has no KArray methods
     users.unique()
+    // @ts-expect-error nor does it have Models methods
+    users.modelKeys()
     // @ts-expect-error nor is it a KArray
     const asKArray: KArray<User> = users
     const byId = await User.pluck('name', 'id')

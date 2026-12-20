@@ -49,17 +49,17 @@ describe('Models', () => {
     test('find: a callback behaves as Array.prototype.find', () => {
         const models = list()
 
-        expect(models.find(model => model.id === 2)).toBe(models[1])
+        expect(models.find(model => model.id === 2)).toBe(models[1]!)
         expect(models.find(model => model.id === 9)).toBeUndefined()
-        expect(models.find(function (this: { id: number }, model) { return model.id === this.id }, { id: 3 })).toBe(models[2])
+        expect(models.find(function (this: { id: number }, model) { return model.id === this.id }, { id: 3 })).toBe(models[2]!)
     })
 
     test('find: a key, a model, or an array of keys', () => {
         const models = list()
 
-        expect(models.find(2)).toBe(models[1])
-        expect(models.find('3')).toBe(models[2])
-        expect(models.find(post(1))).toBe(models[0])
+        expect(models.find(2)).toBe(models[1]!)
+        expect(models.find('3')).toBe(models[2]!)
+        expect(models.find(post(1))).toBe(models[0]!)
         expect(models.find(9)).toBeNull()
         expect(models.find(9, 'none')).toBe('none')
 
@@ -74,7 +74,7 @@ describe('Models', () => {
     test('findOrFail', () => {
         const models = list()
 
-        expect(models.findOrFail(2)).toBe(models[1])
+        expect(models.findOrFail(2)).toBe(models[1]!)
         expect(keys(models.findOrFail([1, 2]))).toEqual([1, 2])
         expect(keys(models.findOrFail([1, 1]))).toEqual([1])
 
@@ -92,7 +92,7 @@ describe('Models', () => {
 
         expect(models.modelKeys()).toEqual([1, 2, 3])
         expect(dictionary).toBeInstanceOf(KObject)
-        expect(dictionary.get('2')).toBe(models[1])
+        expect(dictionary.get('2')).toBe(models[1]!)
         expect(Object.keys(dictionary.toJSON())).toEqual(['1', '2', '3'])
         expect(Object.keys(models.getDictionary([post(7)]).toJSON())).toEqual(['7'])
     })

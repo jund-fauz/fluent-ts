@@ -1,5 +1,6 @@
 // Checked by tsconfig.mixed.json only: the augmentation would change the types of every other file.
 import { KArray, KObject } from "@jund-fauz/j-kompact"
+import { Models } from "fluent-ts"
 import { User } from "../models.ts"
 
 declare module "fluent-ts" {
@@ -15,6 +16,9 @@ export async function mixedResults() {
     // @ts-expect-error a KArray-only method needs narrowing first
     users.unique()
     if (users instanceof KArray) users.unique()
+    // @ts-expect-error Models methods need narrowing too
+    users.modelKeys()
+    if (users instanceof Models) users.modelKeys()
     const byId = await User.pluck('name', 'id')
     // @ts-expect-error toJSON is KObject-only
     byId.toJSON()
