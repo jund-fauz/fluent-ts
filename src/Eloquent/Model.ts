@@ -5,15 +5,16 @@ import { DB, type DatabaseManager } from "../Database/DatabaseManager.ts"
 import type { Connection } from "../Database/Connection.ts"
 import type { Row } from "../Database/Driver.ts"
 import type { CollectionResult, Column, KeyedResult } from "../Query/Builder.ts"
-import { asDateTime, formatDate, isDateValue, serializeDate, TIMEZONE } from "../Support/Date.ts"
+import { asDateTime, formatDate, getTimezone, isDateValue, serializeDate } from "../Support/Date.ts"
 import type { Encrypter } from "../Support/Encrypter.ts"
+import type { Hasher } from "../Support/Hasher.ts"
 import { temporal } from "../Support/Temporal.ts"
 import { Str } from "../Support/Str.ts"
 import { Builder } from "./Builder.ts"
 import { attributeNameOf, type Attribute } from "./Casts/Attribute.ts"
 import type { Castable, Caster, CasterClass, CastType, EnumLike, SerializesCastableAttributes } from "./Casts/CastsAttributes.ts"
 import { AsArrayObject, AsCollection, AsEncryptedArrayObject, AsEncryptedCollection } from "./Casts/ClassCasts.ts"
-import { asDecimal, currentEncrypter, encryptUsing, enumFrom, fromJson, jsonEquals, strictEquals, toBool, toFloat, toInt, toText } from "./Casts/values.ts"
+import { asDecimal, asJson, currentEncrypter, currentHasher, encryptUsing, enumFrom, hashUsing, setPath, fromJson, jsonEquals, strictEquals, toBool, toFloat, toInt, toText } from "./Casts/values.ts"
 import { MassAssignmentException, MissingAttributeException } from "./Exceptions.ts"
 
 /** A model class: what static methods need from `this`. */
@@ -41,7 +42,7 @@ const ATTRIBUTE_CAST_CACHE = Symbol('attributeCastCache')
 const primitiveCastTypes = new Set([
     'array', 'bool', 'boolean', 'collection', 'custom_datetime', 'date', 'datetime', 'decimal', 'double', 'encrypted',
     'encrypted:array', 'encrypted:collection', 'encrypted:json', 'encrypted:object', 'float', 'hashed', 'immutable_date',
-    'immutable_datetime', 'immutable_custom_datetime', 'int', 'integer', 'json', 'object', 'real', 'string', 'timestamp',
+    'immutable_datetime', 'immutable_custom_datetime', 'int', 'integer', 'json', 'json:unicode', 'object', 'real', 'string', 'timestamp',
 ])
 
 /** A mutator's or caster's result: a plain object sets several attributes, anything else the one key. */
@@ -236,6 +237,15 @@ abstract class BaseModel {
 
     static currentEncrypter(): Encrypter {
         return currentEncrypter()
+    }
+
+    /** The hasher of the `hashed` cast; by default bcrypt (12 rounds) on `Bun.password`, from `HASH_DRIVER` and `BCRYPT_ROUNDS` like Laravel. */
+    static hashUsing(hasher: Hasher | undefined): void {
+        hashUsing(hasher)
+    }
+
+    static currentHasher(): Hasher {
+        return currentHasher()
     }
 
     /** Lets `fill` accept every attribute, until `reguard()`. */
@@ -595,16 +605,58 @@ abstract class BaseModel {
         }
 
         if (value !== null && value !== undefined && this.isJsonCastable(key)) {
-            value = JSON.stringify(value)
+            value = asJson(value, this.hasCast(key, 'json:unicode'))
+        }
+
+        if (key.includes('->')) {
+            return this.fillJsonAttribute(key, value)
         }
 
         if (value !== null && value !== undefined && this.isEncryptedCastable(key)) {
             value = currentEncrypter().encryptString(toText(value))
         }
 
+        if (value !== null && value !== undefined && this.hasCast(key, 'hashed')) {
+            value = this.castAttributeAsHashedString(value)
+        }
+
         this.attributes[key] = value
 
         return this
+    }
+
+    /** Laravel's `fillJsonAttribute`: `setAttribute('options->theme->dark', true)` sets a path inside a JSON column. */
+    fillJsonAttribute(key: string, value: unknown): this {
+        const [column, ...path] = key.split('->') as [string, ...string[]]
+        const stored = this.attributes[column]
+        const current = stored === null || stored === undefined
+            ? {}
+            : fromJson(this.isEncryptedCastable(column) ? currentEncrypter().decryptString(String(stored)) : stored)
+        const json = asJson(setPath(current, path.join('.'), value), this.hasCast(column, 'json:unicode'))
+
+        this.attributes[column] = this.isEncryptedCastable(column) ? currentEncrypter().encryptString(json) : json
+
+        if (this.isClassCastable(column)) {
+            delete this[CLASS_CAST_CACHE]?.[column]
+        }
+
+        return this
+    }
+
+    /** Laravel's `castAttributeAsHashedString`: hashes a plain value; keeps a hash made with the hasher's configuration. */
+    protected castAttributeAsHashedString(value: unknown): string {
+        const hasher = currentHasher()
+        const text = toText(value)
+
+        if (!hasher.isHashed(text)) {
+            return hasher.make(text)
+        }
+
+        if (!hasher.verifyConfiguration(text)) {
+            throw new Error("Could not verify the hashed value's configuration.")
+        }
+
+        return text
     }
 
     /** The raw attributes, with values changed in place on cached casts written back. */
@@ -838,6 +890,7 @@ abstract class BaseModel {
             case 'object':
             case 'array':
             case 'json':
+            case 'json:unicode':
                 return fromJson(value)
             case 'collection': {
                 const data = fromJson(value)
@@ -904,7 +957,7 @@ abstract class BaseModel {
     }
 
     protected isJsonCastable(key: string): boolean {
-        return this.hasCast(key, ['array', 'json', 'object', 'collection', 'encrypted:array', 'encrypted:collection', 'encrypted:json', 'encrypted:object'])
+        return this.hasCast(key, ['array', 'json', 'json:unicode', 'object', 'collection', 'encrypted:array', 'encrypted:collection', 'encrypted:json', 'encrypted:object'])
     }
 
     protected isEncryptedCastable(key: string): boolean {
@@ -1185,9 +1238,9 @@ abstract class BaseModel {
         return this.modelClass().dateFormat ?? this.getConnection().getQueryGrammar().getDateFormat()
     }
 
-    /** Now, as a `ZonedDateTime` in UTC (Laravel's `Date::now()`). */
+    /** Now, as a `ZonedDateTime` in the app time zone (Laravel's `Date::now()`). */
     freshTimestamp(): Temporal.ZonedDateTime {
-        return temporal.Now.zonedDateTimeISO(TIMEZONE)
+        return temporal.Now.zonedDateTimeISO(getTimezone())
     }
 
     freshTimestampString(): string {

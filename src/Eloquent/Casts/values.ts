@@ -1,4 +1,5 @@
 import { Encrypter } from "../../Support/Encrypter.ts"
+import { BunHasher, type Hasher } from "../../Support/Hasher.ts"
 import type { EnumLike } from "./CastsAttributes.ts"
 
 /** The leading number of a string, as PHP reads it (`"12abc"` is 12, `"1e3"` is 1000, `"abc"` is 0). */
@@ -117,6 +118,28 @@ export function asDecimal(value: unknown, decimals: number): string {
     return /^[0.]+$/.test(result) ? result : sign + result
 }
 
+/** A plain object with the keys `0` to `n - 1` in order is a list for PHP, so `json_encode` writes an array. */
+function phpList(value: unknown): unknown {
+    if (typeof value !== 'object' || value === null || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) {
+        return value
+    }
+
+    const keys = Object.keys(value)
+
+    return keys.length > 0 && keys.every((key, index) => key === String(index)) ? Object.values(value) : value
+}
+
+/**
+ * Laravel's `asJson` (PHP's `json_encode` with its default flags): `/` is written as `\/` and non-ASCII
+ * characters as `\uXXXX`, so the stored text is the same as Laravel's. `unicode` keeps non-ASCII as it
+ * is (`JSON_UNESCAPED_UNICODE`, the `json:unicode` cast).
+ */
+export function asJson(value: unknown, unicode = false): string {
+    const json = JSON.stringify(value, (_key, each) => phpList(each)).replace(/\//g, '\\/')
+
+    return unicode ? json : json.replace(/[\u0080-\uffff]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)
+}
+
 /** Laravel's `fromJson`: a JSON string decoded (`null` when invalid, like `json_decode`); a value the driver already decoded (pg `json`) is kept. */
 export function fromJson(value: unknown): unknown {
     if (typeof value !== 'string') {
@@ -170,6 +193,38 @@ export function encryptUsing(value: Encrypter | undefined): void {
 /** PHP's `===`: arrays (JSON values) must have the same keys in the same order. */
 export function strictEquals(a: unknown, b: unknown): boolean {
     return typeof a === 'object' && a !== null && typeof b === 'object' && b !== null ? JSON.stringify(a) === JSON.stringify(b) : a === b
+}
+
+let hasher: Hasher | undefined
+
+/** The hasher of the `hashed` cast: set with `Model.hashUsing`, otherwise Laravel's environment (`HASH_DRIVER`, `BCRYPT_ROUNDS`). */
+export function currentHasher(): Hasher {
+    return hasher ??= BunHasher.fromEnv()
+}
+
+export function hashUsing(value: Hasher | undefined): void {
+    hasher = value
+}
+
+/** Laravel's `Arr::set` on a decoded JSON value: missing or scalar steps of the `.` path become objects. */
+export function setPath(target: unknown, path: string, value: unknown): Record<string, unknown> | unknown[] {
+    const root = (typeof target === 'object' && target !== null ? target : {}) as Record<string, unknown>
+    const keys = path.split('.')
+    let container: Record<string, unknown> = root
+
+    for (const key of keys.slice(0, -1)) {
+        const next = container[key]
+
+        if (typeof next !== 'object' || next === null) {
+            container[key] = {}
+        }
+
+        container = container[key] as Record<string, unknown>
+    }
+
+    container[keys.at(-1)!] = value
+
+    return root
 }
 
 /** Deep equality for decoded JSON values, PHP's `==` on arrays. */

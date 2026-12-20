@@ -1,7 +1,7 @@
 /// <reference lib="esnext.temporal" />
 import { describe, expect, test } from "bun:test"
 import { KArray, KObject } from "@jund-fauz/j-kompact"
-import { AsArrayObject, AsCollection, Attribute, attribute, DB, Encrypter, formatDate, Model, temporal } from "fluent-ts"
+import { AsArrayObject, AsCollection, Attribute, attribute, DB, Encrypter, formatDate, Model, setTimezone, temporal } from "fluent-ts"
 import laravel from "./fixtures/laravel-casts.json"
 import { fakeDriver } from "./fakeDriver.ts"
 
@@ -26,6 +26,7 @@ class Probe extends Model {
         arr: 'array', obj: 'object', col: 'collection', dt: 'datetime', dd: 'date',
         df: 'datetime:Y-m-d', dfx: 'datetime:D, d M Y H:i', ts: 'timestamp', enc: 'encrypted', enca: 'encrypted:array',
         st: Status, lv: Level, ac: AsCollection, ao: AsArrayObject,
+        pw: 'hashed', meta: 'array', uni: 'json:unicode',
     }
 
     declare first: string | null
@@ -169,8 +170,49 @@ ours['freshTimestampString'] = full().freshTimestampString()
 ours['fromDateTime date only'] = full().fromDateTime('2026-12-20')
 ours['serialize now'] = new Probe().setRawAttributes({ created_at: now }, true).toArray().created_at
 
+// hashed (bcrypt, 12 rounds), JSON paths and the app time zone.
+const bcrypt = (cost: number) => Bun.password.hashSync('x', { algorithm: 'bcrypt', cost }).replace(/^\$2b\$/, '$2y$')
+ours['hashed plain'] = (() => { const h = store('pw', 'secret') as string; return [h.slice(0, 7), Bun.password.verifySync('secret', h)] })()
+ours['hashed kept'] = (() => { const h = bcrypt(10); return store('pw', h) === h })()
+ours['hashed stronger'] = store('pw', bcrypt(13))
+ours['hashed argon'] = store('pw', Bun.password.hashSync('x', { algorithm: 'argon2id' }))
+ours['hashed null'] = store('pw', null)
+const fill = (stored: string | null, key: string, value: unknown) => {
+    const m = new Probe().setRawAttributes(stored === null ? {} : { meta: stored }, true)
+    m.setAttribute(key, value)
+    return m.getAttributes().meta
+}
+ours['json path new'] = fill(null, 'meta->a->b', 1)
+ours['json path existing'] = fill('{"a":1,"c":"x/y é"}', 'meta->a', 2)
+ours['json path scalar step'] = fill('{"a":5}', 'meta->a->b', 1)
+ours['json path list index'] = fill('[1,2]', 'meta->0', 9)
+ours['json path new list'] = fill(null, 'meta->0', 'x')
+ours['json path array value'] = fill('{"a":1}', 'meta->tags', ['x', 'y/z'])
+ours['json path fill'] = (() => { const m = new Probe(); m.fill({ 'meta->a': true }); return m.getAttributes() })()
+ours['json path encrypted'] = (() => {
+    const m = new Probe().mergeCasts({ meta: 'encrypted:array' })
+    m.setAttribute('meta', { a: 1 })
+    m.setAttribute('meta->b', 2)
+    return m.getAttribute('meta')
+})()
+ours['store json escapes'] = store('arr', { u: 'https://x/é' })
+ours['store json unicode'] = store('uni', { u: 'https://x/é' })
+ours['get json unicode'] = get('uni', '{"u":"é"}')
+setTimezone('Asia/Jakarta')
+ours['tz get datetime'] = get('dt', '2026-12-20 14:18:26')
+ours['tz get date'] = get('dd', '2026-12-20')
+ours['tz get created_at'] = get('created_at', '2026-12-20 14:18:26')
+ours['tz get timestamp number'] = get('dt', 1797776306)
+ours['tz get zulu'] = get('dt', '2026-12-20T14:18:26Z')
+ours['tz array datetime'] = arr('dt', '2026-12-20 14:18:26')
+ours['tz store timestamp number'] = store('dt', 1797776306)
+ours['tz store zulu'] = store('dt', '2026-12-20T14:18:26Z')
+ours['tz timestamp cast'] = get('ts', '2026-12-20 14:18:26')
+ours['tz dirty same instant other offset'] = dirty('dt', '2026-12-20 21:18:26', '2026-12-20T14:18:26Z')
+setTimezone('UTC')
+
 /** Where fluent-ts throws a JavaScript error for PHP's: `ValueError` and brick/math's `MathException` are `RangeError`. */
-const errorNames: Record<string, string> = { ValueError: 'RangeError', MathException: 'RangeError' }
+const errorNames: Record<string, string> = { ValueError: 'RangeError', MathException: 'RangeError', RuntimeException: 'Error' }
 
 function expected(value: unknown): unknown {
     if (typeof value === 'object' && value !== null && 'throws' in value) {

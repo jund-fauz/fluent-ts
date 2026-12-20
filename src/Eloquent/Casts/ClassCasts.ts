@@ -2,7 +2,7 @@ import { KArray, KObject } from "@jund-fauz/j-kompact"
 import type { Row } from "../../Database/Driver.ts"
 import type { Model } from "../Model.ts"
 import type { CastsAttributes } from "./CastsAttributes.ts"
-import { currentEncrypter, fromJson } from "./values.ts"
+import { asJson, currentEncrypter, fromJson } from "./values.ts"
 
 /** A decoded JSON list as a `KArray`, an object as a `KObject`. */
 function collect(data: unknown): KArray<unknown> | KObject<unknown> | null {
@@ -23,7 +23,7 @@ export class AsCollection implements CastsAttributes<KArray<unknown> | KObject<u
     }
 
     set(_model: Model, key: string, value: unknown) {
-        return { [key]: JSON.stringify(value) }
+        return { [key]: asJson(value) }
     }
 }
 
@@ -39,7 +39,7 @@ export class AsArrayObject implements CastsAttributes<Record<string, unknown> | 
     }
 
     set(_model: Model, key: string, value: unknown) {
-        return { [key]: JSON.stringify(value) }
+        return { [key]: asJson(value) }
     }
 }
 
@@ -52,7 +52,7 @@ export class AsEncryptedCollection implements CastsAttributes<KArray<unknown> | 
     }
 
     set(_model: Model, key: string, value: unknown) {
-        return { [key]: value === null || value === undefined ? null : currentEncrypter().encryptString(JSON.stringify(value)) }
+        return { [key]: value === null || value === undefined ? null : currentEncrypter().encryptString(asJson(value)) }
     }
 }
 
@@ -66,6 +66,6 @@ export class AsEncryptedArrayObject implements CastsAttributes<Record<string, un
     }
 
     set(_model: Model, key: string, value: unknown) {
-        return { [key]: value === null || value === undefined ? null : currentEncrypter().encryptString(JSON.stringify(value)) }
+        return { [key]: value === null || value === undefined ? null : currentEncrypter().encryptString(asJson(value)) }
     }
 }

@@ -6,8 +6,28 @@ const pad = (value: number, length = 2): string => String(Math.abs(value)).padSt
 const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
-/** The time zone dates are read and written in: Laravel's default `app.timezone`. */
-export const TIMEZONE = 'UTC'
+let timezone = process.env.APP_TIMEZONE || 'UTC'
+
+/**
+ * Laravel's `app.timezone` (PHP's default time zone): dates without a zone are read in it, and
+ * `freshTimestamp()` is now in it. Like Laravel 11+, it comes from `APP_TIMEZONE`, by default UTC.
+ */
+export function getTimezone(): string {
+    return timezone
+}
+
+/** Sets the time zone of `getTimezone`, Laravel's `config(['app.timezone' => ...])`. Throws `RangeError` for an unknown zone. */
+export function setTimezone(zone: string): void {
+    timezone = temporal.Now.zonedDateTimeISO(zone).timeZoneId
+}
+
+/** A `Date` as the wall time of its UTC fields, in the app time zone: drivers return `datetime` columns that way. */
+function fromDate(value: Date): Temporal.ZonedDateTime {
+    return temporal.PlainDateTime.from({
+        year: value.getUTCFullYear(), month: value.getUTCMonth() + 1, day: value.getUTCDate(),
+        hour: value.getUTCHours(), minute: value.getUTCMinutes(), second: value.getUTCSeconds(), millisecond: value.getUTCMilliseconds(),
+    }).toZonedDateTime(timezone)
+}
 
 /** `+07:00` from an offset in nanoseconds, or `+0700` without `colon`. */
 function offsetString(nanoseconds: number, colon: boolean): string {
@@ -20,12 +40,11 @@ function offsetString(nanoseconds: number, colon: boolean): string {
 /**
  * Formats a date with PHP `date()` tokens, the format Laravel's `dateFormat` and `datetime:<format>`
  * casts use. Supported: `d D j l N S w z F m M n t L Y y a A g G h H i s u v e O P p T U c`; a
- * backslash escapes the next character. A `Date` is written in UTC, a `ZonedDateTime` in its own zone.
+ * backslash escapes the next character. A `ZonedDateTime` is written in its own zone, a `Date` as its UTC
+ * fields (see `asDateTime`).
  */
 export function formatDate(value: Date | Temporal.ZonedDateTime, format: string): string {
-    const date = value instanceof Date
-        ? temporal.Instant.fromEpochMilliseconds(value.getTime()).toZonedDateTimeISO(TIMEZONE)
-        : value
+    const date = value instanceof Date ? fromDate(value) : value
     const hours = date.hour
     const micro = date.millisecond * 1000 + date.microsecond
     const ordinal = (day: number): string => (day % 100 >= 11 && day % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][day % 10] ?? 'th')
@@ -83,7 +102,7 @@ export function formatDate(value: Date | Temporal.ZonedDateTime, format: string)
 /** A time zone for a written offset: `Z` is UTC, `+07`, `+0700` and `+07:00` are `+07:00`. */
 function offsetZone(offset: string): string {
     if (offset.toUpperCase() === 'Z') {
-        return TIMEZONE
+        return 'UTC'
     }
 
     const digits = offset.slice(1).replace(':', '').padEnd(4, '0')
@@ -112,8 +131,9 @@ export function isDateValue(value: unknown): value is Date | Temporal.ZonedDateT
 /**
  * Laravel's `asDateTime`: a `ZonedDateTime` from any date value. Accepts Temporal objects (also from
  * another Temporal implementation), `Date`, a Unix timestamp in seconds, a `Y-m-d` date (start of day)
- * and ISO 8601 or SQL date-time strings. Values without a zone are read as UTC; a written offset is kept
- * (`+07:00` stays `+07:00`), like Carbon.
+ * and ISO 8601 or SQL date-time strings. Values without a zone are read in the app time zone (`getTimezone`,
+ * UTC by default); a written offset is kept (`+07:00` stays `+07:00`), like Carbon. A `Date` is read as the
+ * wall time of its UTC fields, which is how drivers return `datetime` columns.
  */
 export function asDateTime(value: unknown): Temporal.ZonedDateTime {
     if (value instanceof temporal.ZonedDateTime) {
@@ -121,11 +141,11 @@ export function asDateTime(value: unknown): Temporal.ZonedDateTime {
     }
 
     if (value instanceof Date) {
-        return temporal.Instant.fromEpochMilliseconds(value.getTime()).toZonedDateTimeISO(TIMEZONE)
+        return fromDate(value)
     }
 
     if (typeof value === 'number' || typeof value === 'bigint' || (typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value.trim()))) {
-        return temporal.Instant.fromEpochMilliseconds(Math.round(Number(value) * 1000)).toZonedDateTimeISO(TIMEZONE)
+        return temporal.Instant.fromEpochMilliseconds(Math.round(Number(value) * 1000)).toZonedDateTimeISO(timezone)
     }
 
     if (typeof value === 'object' && value !== null) {
@@ -134,9 +154,9 @@ export function asDateTime(value: unknown): Temporal.ZonedDateTime {
 
         switch (tag) {
             case 'Temporal.ZonedDateTime': return temporal.ZonedDateTime.from(text)
-            case 'Temporal.Instant': return temporal.Instant.from(text).toZonedDateTimeISO(TIMEZONE)
-            case 'Temporal.PlainDateTime': return temporal.PlainDateTime.from(text).toZonedDateTime(TIMEZONE)
-            case 'Temporal.PlainDate': return temporal.PlainDate.from(text).toZonedDateTime({ timeZone: TIMEZONE })
+            case 'Temporal.Instant': return temporal.Instant.from(text).toZonedDateTimeISO(timezone)
+            case 'Temporal.PlainDateTime': return temporal.PlainDateTime.from(text).toZonedDateTime(timezone)
+            case 'Temporal.PlainDate': return temporal.PlainDate.from(text).toZonedDateTime({ timeZone: timezone })
         }
     }
 
@@ -144,7 +164,7 @@ export function asDateTime(value: unknown): Temporal.ZonedDateTime {
         const text = value.trim()
 
         if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
-            return temporal.PlainDate.from(text).toZonedDateTime({ timeZone: TIMEZONE })
+            return temporal.PlainDate.from(text).toZonedDateTime({ timeZone: timezone })
         }
 
         if (text.includes('[')) {
@@ -158,7 +178,7 @@ export function asDateTime(value: unknown): Temporal.ZonedDateTime {
             return temporal.Instant.from(text).toZonedDateTimeISO(offsetZone(offset[1]!))
         }
 
-        return temporal.PlainDateTime.from(text).toZonedDateTime(TIMEZONE)
+        return temporal.PlainDateTime.from(text).toZonedDateTime(timezone)
     }
 
     throw new TypeError(`Cannot read ${String(value)} as a date`)

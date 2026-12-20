@@ -26,6 +26,7 @@ class Probe extends Model {
         'arr' => 'array', 'obj' => 'object', 'col' => 'collection', 'dt' => 'datetime', 'dd' => 'date',
         'df' => 'datetime:Y-m-d', 'dfx' => 'datetime:D, d M Y H:i', 'ts' => 'timestamp', 'enc' => 'encrypted', 'enca' => 'encrypted:array',
         'st' => Status::class, 'lv' => Level::class, 'ac' => AsCollection::class, 'ao' => AsArrayObject::class,
+        'pw' => 'hashed', 'meta' => 'array', 'uni' => 'json:unicode',
     ];
     protected function fullName(): Attribute {
         return Attribute::make(get: fn ($v, $a) => trim(($a['first'] ?? '').' '.($a['last'] ?? '')),
@@ -129,5 +130,40 @@ $out['id cast'] = norm($m->id);
 $out['freshTimestampString'] = $m->freshTimestampString();
 $out['fromDateTime date only'] = $m->fromDateTime('2026-12-20');
 $out['serialize now'] = (new Probe)->setRawAttributes(['created_at' => Carbon::now()], true)->toArray()['created_at'];
+
+// hashed (Laravel's default hasher: bcrypt, 12 rounds), JSON paths and app.timezone.
+$container = new \Illuminate\Container\Container; \Illuminate\Container\Container::setInstance($container);
+$container->instance('config', new \Illuminate\Config\Repository(['hashing' => ['driver' => 'bcrypt', 'bcrypt' => ['rounds' => 12]]]));
+$container->instance('hash', new \Illuminate\Hashing\HashManager($container));
+\Illuminate\Support\Facades\Facade::setFacadeApplication($container);
+$out['hashed plain'] = (function () { $h = store('pw', 'secret'); return [substr($h, 0, 7), password_verify('secret', $h)]; })();
+$out['hashed kept'] = (function () { $h = password_hash('x', PASSWORD_BCRYPT, ['cost' => 10]); return store('pw', $h) === $h; })();
+$out['hashed stronger'] = store('pw', password_hash('x', PASSWORD_BCRYPT, ['cost' => 13]));
+$out['hashed argon'] = store('pw', password_hash('x', PASSWORD_ARGON2ID));
+$out['hashed null'] = store('pw', null);
+$fill = function ($raw, $key, $value) { $m = (new Probe)->setRawAttributes($raw === null ? [] : ['meta' => $raw], true); $m->setAttribute($key, $value); return $m->getAttributes()['meta']; };
+$out['json path new'] = $fill(null, 'meta->a->b', 1);
+$out['json path existing'] = $fill('{"a":1,"c":"x/y é"}', 'meta->a', 2);
+$out['json path scalar step'] = $fill('{"a":5}', 'meta->a->b', 1);
+$out['json path list index'] = $fill('[1,2]', 'meta->0', 9);
+$out['json path new list'] = $fill(null, 'meta->0', 'x');
+$out['json path array value'] = $fill('{"a":1}', 'meta->tags', ['x', 'y/z']);
+$out['json path fill'] = (function () { $m = new Probe; $m->fill(['meta->a' => true]); return $m->getAttributes(); })();
+$out['json path encrypted'] = (function () { $m = (new Probe)->mergeCasts(['meta' => 'encrypted:array']); $m->setAttribute('meta', ['a' => 1]); $m->setAttribute('meta->b', 2); return $m->meta; })();
+$out['store json escapes'] = store('arr', ['u' => 'https://x/é']);
+$out['store json unicode'] = store('uni', ['u' => 'https://x/é']);
+$out['get json unicode'] = get('uni', '{"u":"é"}');
+date_default_timezone_set('Asia/Jakarta');
+$out['tz get datetime'] = get('dt', '2026-12-20 14:18:26');
+$out['tz get date'] = get('dd', '2026-12-20');
+$out['tz get created_at'] = get('created_at', '2026-12-20 14:18:26');
+$out['tz get timestamp number'] = get('dt', 1797776306);
+$out['tz get zulu'] = get('dt', '2026-12-20T14:18:26Z');
+$out['tz array datetime'] = arr('dt', '2026-12-20 14:18:26');
+$out['tz store timestamp number'] = store('dt', 1797776306);
+$out['tz store zulu'] = store('dt', '2026-12-20T14:18:26Z');
+$out['tz timestamp cast'] = get('ts', '2026-12-20 14:18:26');
+$out['tz dirty same instant other offset'] = dirty('dt', '2026-12-20 21:18:26', '2026-12-20T14:18:26Z');
+date_default_timezone_set('UTC');
 
 echo json_encode($out, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
