@@ -30,6 +30,7 @@ Jebakan yang sudah pernah ditemui (bun, Windows, shell, driver database) dicatat
 | [0007](decisions/0007-default-ikuti-laravel.md) | Perilaku default mengikuti Laravel | Diterima |
 | [0008](decisions/0008-atribut-model-lewat-proxy.md) | Atribut model lewat Proxy per instance | Diterima |
 | [0009](decisions/0009-query-builder-fase-1.md) | Query Builder lengkap (fase 1) | Diterima |
+| [0010](decisions/0010-model-inti-fase-2.md) | Model inti dan builder model (fase 2) | Diterima |
 
 ## Rencana
 

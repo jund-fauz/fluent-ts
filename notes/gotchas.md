@@ -17,6 +17,14 @@ Baca file ini sebelum mulai kerja, supaya masalah yang sama tidak dipecahkan ula
 - **Layerbase kadang memutus koneksi di tengah tes** (`MySQLError: Connection closed`, tes jalan ~25 detik lalu gagal). Jalankan ulang; kalau berulang, baru telusuri.
 - **PostgreSQL lewat `Bun.sql`: `count(*)` (bigint) dikembalikan sebagai string**, dan `lastInsertRowid` selalu `null`. MariaDB mengembalikan id baris **pertama** dari insert banyak baris.
 
+- **MariaDB dan PostgreSQL lewat `Bun.sql` mengembalikan kolom `datetime`/`timestamp` sebagai `Date`**, SQLite sebagai string. Tes yang membandingkan tanggal jangan memakai `String(value)` (hasilnya `Sat Jan 01 2000 ...`); bandingkan tahun/waktunya.
+
+## TypeScript
+
+- **Subclass tidak boleh mempersempit parameter rest method induk** (`where(...args: ModelWhereArgs<T>)` ditolak sebagai override). Jalan keluarnya type parameter di class induk (`Query\Builder<TRow, TWhere>`), dan pemanggilan internal lewat method tanpa type subclass (`addWhere`).
+- **`Parameters<Builder<T>['x']>` tidak bisa di-spread** kalau parameternya union tuple (`...args: OperatorArgs`): "A spread argument must either have a tuple type". Pakai type konkret (`Parameters<QueryBuilder['x']>`) atau tulis parameternya.
+- **Mapped type (`Pick`, `Omit`) mengganti `this` polimorfik dengan type asalnya**, jadi tidak bisa dipakai untuk meneruskan method builder yang berantai.
+
 ## Database uji coba
 
 - **Layerbase lambat sekitar 270 ms per query** (server di luar negeri). Tes database dengan belasan query melewati batas default `bun test` 5 detik; `tests/database.test.ts` memakai `setDefaultTimeout(30_000)`.

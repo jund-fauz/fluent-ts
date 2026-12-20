@@ -29,3 +29,19 @@ export function validUsage() {
     // Not an operator, so it is the value and the third argument is ignored (Laravel).
     User.where('name', 'Jundi', 'ignored')
 }
+
+export function modelBuilderUsage() {
+    // Qualified columns and JSON paths are not checked against the model.
+    User.where('users.id', 1)
+    User.query().where('meta->lang', 'id')
+    // A nested where gets the model's builder.
+    User.where(query => query.where('id', 1).orWhere('name', 'x'))
+    // @ts-expect-error unknown column inside a nested where
+    User.where(query => query.where('nope', 1))
+    // @ts-expect-error orWhere is checked too
+    User.query().orWhere('nope', 1)
+    // Builder methods chain and keep the model type.
+    const first: Promise<User | null> = User.orderBy('id').where('id', '>', 1).first()
+    const found: Promise<User[]> = User.find([1, 2])
+    return [first, found]
+}
