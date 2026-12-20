@@ -7,7 +7,7 @@ export { Builder, type ModelWhereArgs, type QualifiedColumn, type WhereArgs } fr
 export { MassAssignmentException, MissingAttributeException, ModelNotFoundException } from "./Eloquent/Exceptions.ts"
 export { Model, type Attributes, type ForwardedStatics, type ModelStatic } from "./Eloquent/Model.ts"
 export {
-    Builder as QueryBuilder, JoinClause, operators, type AnyBuilder, type OperatorArgs, type QueryWhereArgs, type WhereValue,
+    Builder as QueryBuilder, JoinClause, operators, type AnyBuilder, type CollectionResult, type KeyedResult, type OperatorArgs, type QueryWhereArgs, type WhereValue,
     type Aggregate, type BindingType, type Bool, type Column, type FulltextOptions, type Having, type Operator, type Order,
     type SubQuery, type Where, type WhereMap,
 } from "./Query/Builder.ts"

@@ -1,4 +1,3 @@
-import { KArray } from "@jund-fauz/j-kompact"
 import type { Connection } from "../Database/Connection.ts"
 import type { Row } from "../Database/Driver.ts"
 import { Expression } from "../Database/Expression.ts"
@@ -6,7 +5,7 @@ import { UniqueConstraintViolationException } from "../Database/QueryException.t
 import type { Cursor, CursorPaginator } from "../Pagination/CursorPaginator.ts"
 import type { LengthAwarePaginator } from "../Pagination/LengthAwarePaginator.ts"
 import type { Paginator } from "../Pagination/Paginator.ts"
-import { Builder as QueryBuilder, type Bool, type Column, type Operator, type SubQuery } from "../Query/Builder.ts"
+import { Builder as QueryBuilder, type Bool, type CollectionResult, type Column, type Operator, type SubQuery } from "../Query/Builder.ts"
 import { RecordsNotFoundException } from "../Query/Exceptions.ts"
 import { ModelNotFoundException } from "./Exceptions.ts"
 import type { Attributes, Model } from "./Model.ts"
@@ -76,7 +75,7 @@ export class Builder<T extends Model> extends QueryBuilder<T, ModelWhereArgs<T>>
         return this.model.newInstance(attributes).setConnection(this.connection.getName())
     }
 
-    hydrate(rows: Row[]): KArray<T> {
+    hydrate(rows: Row[]): CollectionResult<T> {
         return this.collect(rows.map(row => this.model.newFromBuilder(row, this.connection.getName())))
     }
 
@@ -93,17 +92,17 @@ export class Builder<T extends Model> extends QueryBuilder<T, ModelWhereArgs<T>>
 
     // Reading
 
-    override async get(columns: Column[] = ['*']): Promise<KArray<T>> {
+    override async get(columns: Column[] = ['*']): Promise<CollectionResult<T>> {
         return this.hydrate(await this.getRows(columns))
     }
 
-    getModels(columns: Column[] = ['*']): Promise<KArray<T>> {
+    getModels(columns: Column[] = ['*']): Promise<CollectionResult<T>> {
         return this.get(columns)
     }
 
-    override find(id: unknown[], columns?: Column[]): Promise<KArray<T>>
+    override find(id: unknown[], columns?: Column[]): Promise<CollectionResult<T>>
     override find(id: unknown, columns?: Column[]): Promise<T | null>
-    override async find(id: unknown, columns: Column[] = ['*']): Promise<T | KArray<T> | null> {
+    override async find(id: unknown, columns: Column[] = ['*']): Promise<T | CollectionResult<T> | null> {
         if (Array.isArray(id)) {
             return this.findMany(id, columns)
         }
@@ -111,14 +110,14 @@ export class Builder<T extends Model> extends QueryBuilder<T, ModelWhereArgs<T>>
         return this.whereKey(id).first(columns)
     }
 
-    async findMany(ids: unknown[], columns: Column[] = ['*']): Promise<KArray<T>> {
+    async findMany(ids: unknown[], columns: Column[] = ['*']): Promise<CollectionResult<T>> {
         return ids.length === 0 ? this.collect<T>([]) : this.whereKey(ids).get(columns)
     }
 
     /** Throws `ModelNotFoundException` when the model, or any of the models, is missing. */
-    findOrFail(id: unknown[], columns?: Column[]): Promise<KArray<T>>
+    findOrFail(id: unknown[], columns?: Column[]): Promise<CollectionResult<T>>
     findOrFail(id: unknown, columns?: Column[]): Promise<T>
-    async findOrFail(id: unknown, columns: Column[] = ['*']): Promise<T | KArray<T>> {
+    async findOrFail(id: unknown, columns: Column[] = ['*']): Promise<T | CollectionResult<T>> {
         if (Array.isArray(id)) {
             const ids = [...new Set(id)]
             const models = await this.findMany(ids, columns)

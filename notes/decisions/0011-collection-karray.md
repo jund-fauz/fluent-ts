@@ -18,7 +18,7 @@ Laravel mengembalikan `Collection` dari `get()`, `all()`, `pluck()`, `findMany()
 ### ⚠ Beda dari PHP
 
 - **Method `KArray` yang namanya sama dengan Collection Laravel bekerja dengan caranya sendiri**, karena `KArray` adalah array, bukan Collection berkunci. Contoh: `where(key, value)` mengembalikan item pertama yang cocok (bukan Collection), `sort()` tanpa argumen mengurutkan angka secara numerik dan string dengan `localeCompare` (bukan urutan bawaan JS), `cut()` berbasis indeks 1. Lihat README j-kompact.
-- **Dengan `returnPlainObject`, type TypeScript tetap `KArray`/`KObject`**, padahal nilainya array/objek biasa. Pakai hanya method bawaan JS, atau cast ke `T[]`.
+- **Dengan `returnPlainObject`, type TypeScript tetap `KArray`/`KObject`**, padahal nilainya array/objek biasa. Pakai hanya method bawaan JS, atau cast ke `T[]`. (Diganti [0013](0013-type-hasil-union-plain.md): type sekarang union dengan versi plain.)
 - **Kolom yang namanya sama dengan member `KObject`** (`keys`, `values`, `entries`, `map`, `get`, `set`, `delete`, `object`, ...) tidak muncul sebagai properti di hasil `pluck` berkunci; baca lewat `result.object[key]` atau `result.get(key)`.
 - **Mengimpor j-kompact menambah method ke `Array.prototype`** (`asKArray`, `lazyFlat`, `delete`) di aplikasi pemakai fluent-ts.
 

@@ -203,9 +203,20 @@ Di tempat Laravel mengembalikan `Collection`, fluent-ts mengembalikan `KArray` d
 (`pluck(column, key)`) berupa `KObject`. Satu baris tetap objek biasa.
 
 ```ts
-const names = await User.pluck("name")             // KArray<unknown>
+const names = await User.pluck("name")             // KArray saat runtime
 const byId = await User.pluck("name", "id")        // KObject: byId[1], byId.get("1")
 JSON.stringify(byId)                               // '{"1":"Jundi"}'
+```
+
+Type-nya memuat versi plain: list bertipe `CollectionResult<T>` (`KArray<T> | T[]`) dan hasil berkunci
+`KeyedResult<T>` (`KObject<T> | Record<string, T>`). Method array bisa langsung dipakai; untuk method
+KArray atau KObject, narrowing dulu:
+
+```ts
+const users = await User.all()
+users.map(user => user.name)                       // langsung bisa
+if (users instanceof KArray) users.unique()        // method KArray setelah narrowing
+if (byId instanceof KObject) byId.toJSON()
 ```
 
 `KArray` bukan Collection Laravel: method dengan nama yang sama bisa bekerja berbeda (`where`, `sort`,

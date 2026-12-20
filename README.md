@@ -203,9 +203,20 @@ Where Laravel returns a `Collection`, fluent-ts returns a `KArray` from
 (`pluck(column, key)`) are a `KObject`. A single row stays a plain object.
 
 ```ts
-const names = await User.pluck("name")             // KArray<unknown>
+const names = await User.pluck("name")             // KArray at runtime
 const byId = await User.pluck("name", "id")        // KObject: byId[1], byId.get("1")
 JSON.stringify(byId)                               // '{"1":"Jundi"}'
+```
+
+The types include the plain variants: a list is `CollectionResult<T>` (`KArray<T> | T[]`) and a keyed
+result is `KeyedResult<T>` (`KObject<T> | Record<string, T>`). Array methods work directly; narrow
+before using a KArray or KObject method:
+
+```ts
+const users = await User.all()
+users.map(user => user.name)                       // fine
+if (users instanceof KArray) users.unique()        // KArray methods after narrowing
+if (byId instanceof KObject) byId.toJSON()
 ```
 
 `KArray` is not a Laravel Collection: methods with the same name can work differently (`where`, `sort`,

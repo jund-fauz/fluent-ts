@@ -1,4 +1,5 @@
 // Checked by `tsc`, never executed: each line below must be a type error.
+import { KArray, KObject } from "@jund-fauz/j-kompact"
 import { User } from "./models.ts"
 
 export function invalidUsage() {
@@ -44,4 +45,19 @@ export function modelBuilderUsage() {
     const first: Promise<User | null> = User.orderBy('id').where('id', '>', 1).first()
     const found: Promise<User[]> = User.find([1, 2])
     return [first, found]
+}
+
+export async function resultTypes() {
+    // A list is a KArray or, with returnPlainObject, a plain array: array methods work on both.
+    const users = await User.all()
+    const names: string[] = users.map(user => user.name)
+    // @ts-expect-error a KArray-only method needs narrowing first
+    users.unique()
+    if (users instanceof KArray) users.unique()
+    // A keyed result is a KObject or a plain object.
+    const byId = await User.pluck('name', 'id')
+    // @ts-expect-error toJSON is KObject-only
+    byId.toJSON()
+    if (byId instanceof KObject) byId.toJSON()
+    return names
 }

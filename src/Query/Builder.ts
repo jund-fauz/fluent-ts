@@ -11,6 +11,15 @@ import type { Grammar } from "./Grammars/Grammar.ts"
 /** A query builder of any row type, e.g. a model builder used as a subquery. */
 export type AnyBuilder = Builder<any, any>
 
+/**
+ * A list result, Laravel's Collection: a `KArray` by default (decision 0011), a plain array when
+ * `returnPlainObject` is on. Narrow with `instanceof KArray` (or `.asKArray()`) for KArray methods.
+ */
+export type CollectionResult<T> = KArray<T> | T[]
+
+/** A keyed result: a `KObject` by default, a plain object when `returnPlainObject` is on. */
+export type KeyedResult<T> = KObject<T> | Record<string, T>
+
 /** Laravel's `Builder::$operators`; a grammar may add its own. Compared case-insensitively. */
 export const operators = [
     '=', '<', '>', '<=', '>=', '<>', '!=', '<=>',
@@ -893,10 +902,10 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
     // Reading
 
     /**
-     * The rows as a `KArray`, fluent-ts's Collection (decision 0011); a row is a plain object, like
-     * Laravel's `stdClass`. ⚠ With `returnPlainObject` it is a plain array, though the type says `KArray`.
+     * The rows as a `KArray`, fluent-ts's Collection (decision 0011), or a plain array with
+     * `returnPlainObject`; a row is a plain object, like Laravel's `stdClass`.
      */
-    async get(columns: Column[] = ['*']): Promise<KArray<TRow>> {
+    async get(columns: Column[] = ['*']): Promise<CollectionResult<TRow>> {
         return this.collect(await this.getRows(columns) as TRow[])
     }
 
@@ -966,12 +975,12 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
     }
 
     /**
-     * Values of one column, or keyed by another column. ⚠ Laravel returns a Collection; until
-     * Collections exist (phase 4) this is an array, or an object when `key` is given.
+     * Values of one column as a list, or keyed by another column (a `KObject`, or a plain object
+     * with `returnPlainObject`).
      */
-    pluck(column: string): Promise<KArray<unknown>>
-    pluck(column: string, key: string): Promise<KObject<unknown>>
-    async pluck(column: string, key?: string): Promise<KArray<unknown> | KObject<unknown>> {
+    pluck(column: string): Promise<CollectionResult<unknown>>
+    pluck(column: string, key: string): Promise<KeyedResult<unknown>>
+    async pluck(column: string, key?: string): Promise<CollectionResult<unknown> | KeyedResult<unknown>> {
         const valueName = this.stripTableForPluck(column)
         const rows = await this.onceWithColumns(key === undefined ? [column] : [column, key], () => this.runSelect())
 
@@ -1480,13 +1489,13 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
     }
 
     /** A list as Laravel's Collection: a `KArray`, or the array itself with `returnPlainObject`. */
-    protected collect<T>(items: T[]): KArray<T> {
-        return (this.returnsPlainObjects() ? items : KArray.from(items)) as KArray<T>
+    protected collect<T>(items: T[]): CollectionResult<T> {
+        return this.returnsPlainObjects() ? items : KArray.from(items)
     }
 
     /** A keyed result as a `KObject`, or the object itself with `returnPlainObject`. */
-    protected collectKeyed<T>(object: Record<string, T>): KObject<T> {
-        return (this.returnsPlainObjects() ? object : new KObject(object)) as KObject<T>
+    protected collectKeyed<T>(object: Record<string, T>): KeyedResult<T> {
+        return this.returnsPlainObjects() ? object : new KObject(object)
     }
 
     protected runSelect(): Promise<Row[]> {
