@@ -169,7 +169,7 @@ for (const [name, url] of databases) {
             const ids = (await Member.orderBy('id').pluck('id')).map(Number)
 
             expect((await Member.find(ids)).map(model => Number(model.id))).toEqual(ids)
-            expect(await Member.findMany([])).toEqual([])
+            expect([...await Member.findMany([])]).toEqual([])
             expect(await Member.find(999_999)).toBeNull()
 
             const missing = await Member.findOrFail(999_999).catch(error => error)
@@ -235,7 +235,7 @@ for (const [name, url] of databases) {
             }
 
             const nested = await Member.where(query => query.where('name', 'Ana').orWhere('name', 'Budi')).orderBy('name').get()
-            expect(nested.map(model => model.name)).toEqual(['Ana', 'Budi'])
+            expect([...nested.map(model => model.name)]).toEqual(['Ana', 'Budi'])
 
             const latest = Member.latest().toSql()
             expect(latest).toContain('order by')

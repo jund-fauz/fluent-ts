@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { KArray, KObject } from "@jund-fauz/j-kompact"
 import { Builder, Connection, DB, Model, ModelNotFoundException, QueryBuilder } from "fluent-ts"
 import { fakeDriver } from "./fakeDriver.ts"
 
@@ -111,5 +112,36 @@ describe('model builder', () => {
 
         expect(Post.on('model-offline-2').toSql()).toBe('select * from `posts`')
         expect(other).toBeInstanceOf(Connection)
+    })
+})
+
+describe('collections', () => {
+    test('lists are KArray, keyed results KObject, rows stay plain objects', async () => {
+        const rows = await DB.connection('model-offline').table('posts').get()
+        const models = await Post.all()
+
+        expect(rows).toBeInstanceOf(KArray)
+        expect(rows[0]!.constructor).toBe(Object)
+        expect(models).toBeInstanceOf(KArray)
+        expect(models[0]).toBeInstanceOf(Post)
+        expect(await Post.pluck('name')).toBeInstanceOf(KArray)
+        expect(await Post.find([])).toBeInstanceOf(KArray)
+
+        const keyed = await Post.pluck('name', 'id')
+        expect(keyed).toBeInstanceOf(KObject)
+        expect(JSON.stringify(keyed)).toBe('{"1":"Ana"}')
+    })
+
+    test('returnPlainObject on the connection, overridden per query', async () => {
+        const plain = DB.addConnection(fakeDriver('sqlite', [{ id: 1, name: 'Ana' }]), 'model-plain', { returnPlainObject: true })
+
+        const rows = await plain.table('posts').get()
+        expect(rows).not.toBeInstanceOf(KArray)
+        expect(Array.isArray(rows)).toBe(true)
+        expect(await plain.table('posts').pluck('name', 'id') as unknown).toEqual({ 1: 'Ana' })
+
+        expect(await plain.table('posts').options({ returnPlainObject: false }).get()).toBeInstanceOf(KArray)
+        expect(await Post.query().options({ returnPlainObject: true }).get()).not.toBeInstanceOf(KArray)
+        expect(await Post.on('model-plain').get()).not.toBeInstanceOf(KArray)
     })
 })

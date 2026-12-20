@@ -26,6 +26,6 @@
   },
   "dependencies": {
     "@boringnode/pluralize": "0.1.*",
-    "@jund-fauz/j-kompact": "npm:@jsr/jund-fauz__j-kompact@^0.3.3"
+    "@jund-fauz/j-kompact": "npm:@jsr/jund-fauz__j-kompact@^0.7.0"
   }
 }

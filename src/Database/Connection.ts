@@ -6,6 +6,16 @@ import type { Driver, DriverResult, DriverSession, Row } from "./Driver.ts"
 import { Expression } from "./Expression.ts"
 import { QueryException, UniqueConstraintViolationException } from "./QueryException.ts"
 
+/** Settings of a connection that are not part of the driver. */
+export type ConnectionOptions = {
+    /**
+     * Return plain arrays and objects instead of `KArray` (lists, Laravel's Collection) and `KObject`
+     * (keyed results, such as `pluck(column, key)`). A query can override it with `options()`.
+     * Default `false`.
+     */
+    returnPlainObject?: boolean
+}
+
 export type QueryExecuted = {
     sql: string
     bindings: unknown[]
@@ -49,7 +59,7 @@ export class Connection {
     #queryLog: QueryExecuted[] = []
     #loggingQueries = false
 
-    constructor(readonly driver: Driver, readonly name = 'default') {
+    constructor(readonly driver: Driver, readonly name = 'default', readonly options: ConnectionOptions = {}) {
         this.#grammar = grammarFor(driver.dialect)
     }
 

@@ -19,6 +19,12 @@ Baca file ini sebelum mulai kerja, supaya masalah yang sama tidak dipecahkan ula
 
 - **MariaDB dan PostgreSQL lewat `Bun.sql` mengembalikan kolom `datetime`/`timestamp` sebagai `Date`**, SQLite sebagai string. Tes yang membandingkan tanggal jangan memakai `String(value)` (hasilnya `Sat Jan 01 2000 ...`); bandingkan tahun/waktunya.
 
+## j-kompact
+
+- **`KArray.sort()` tanpa argumen tidak sama dengan `Array.prototype.sort()`**: angka diurutkan numerik dan string dengan `localeCompare` (`['Ana', 'budi', 'Cici']`, bukan urutan kode `['Ana', 'Cici', 'budi']`). Di tes, urutkan salinan biasa: `[...hasil].sort()`.
+- **`expect(kArray).toEqual([...])` lolos saat runtime, tapi type-nya ditolak `tsc`** (type `expect` mengikuti nilai yang dicek). Tulis `expect([...kArray]).toEqual([...])`; untuk `KObject`, `expect(k.toJSON()).toEqual({...})`.
+- **Setelah `git pull` di repo j-kompact, jalankan `bun install --frozen-lockfile`** sebelum `bun run typecheck`; tanpa itu `eslint` dan `@stylistic/eslint-plugin` tidak ditemukan.
+
 ## TypeScript
 
 - **Subclass tidak boleh mempersempit parameter rest method induk** (`where(...args: ModelWhereArgs<T>)` ditolak sebagai override). Jalan keluarnya type parameter di class induk (`Query\Builder<TRow, TWhere>`), dan pemanggilan internal lewat method tanpa type subclass (`addWhere`).

@@ -1,3 +1,4 @@
+import { KArray } from "@jund-fauz/j-kompact"
 import type { Connection } from "../Database/Connection.ts"
 import type { Row } from "../Database/Driver.ts"
 import { Expression } from "../Database/Expression.ts"
@@ -75,8 +76,8 @@ export class Builder<T extends Model> extends QueryBuilder<T, ModelWhereArgs<T>>
         return this.model.newInstance(attributes).setConnection(this.connection.getName())
     }
 
-    hydrate(rows: Row[]): T[] {
-        return rows.map(row => this.model.newFromBuilder(row, this.connection.getName()))
+    hydrate(rows: Row[]): KArray<T> {
+        return this.collect(rows.map(row => this.model.newFromBuilder(row, this.connection.getName())))
     }
 
     // Wheres
@@ -92,17 +93,17 @@ export class Builder<T extends Model> extends QueryBuilder<T, ModelWhereArgs<T>>
 
     // Reading
 
-    override async get(columns: Column[] = ['*']): Promise<T[]> {
+    override async get(columns: Column[] = ['*']): Promise<KArray<T>> {
         return this.hydrate(await this.getRows(columns))
     }
 
-    getModels(columns: Column[] = ['*']): Promise<T[]> {
+    getModels(columns: Column[] = ['*']): Promise<KArray<T>> {
         return this.get(columns)
     }
 
-    override find(id: unknown[], columns?: Column[]): Promise<T[]>
+    override find(id: unknown[], columns?: Column[]): Promise<KArray<T>>
     override find(id: unknown, columns?: Column[]): Promise<T | null>
-    override async find(id: unknown, columns: Column[] = ['*']): Promise<T | T[] | null> {
+    override async find(id: unknown, columns: Column[] = ['*']): Promise<T | KArray<T> | null> {
         if (Array.isArray(id)) {
             return this.findMany(id, columns)
         }
@@ -110,14 +111,14 @@ export class Builder<T extends Model> extends QueryBuilder<T, ModelWhereArgs<T>>
         return this.whereKey(id).first(columns)
     }
 
-    async findMany(ids: unknown[], columns: Column[] = ['*']): Promise<T[]> {
-        return ids.length === 0 ? [] : this.whereKey(ids).get(columns)
+    async findMany(ids: unknown[], columns: Column[] = ['*']): Promise<KArray<T>> {
+        return ids.length === 0 ? this.collect<T>([]) : this.whereKey(ids).get(columns)
     }
 
     /** Throws `ModelNotFoundException` when the model, or any of the models, is missing. */
-    findOrFail(id: unknown[], columns?: Column[]): Promise<T[]>
+    findOrFail(id: unknown[], columns?: Column[]): Promise<KArray<T>>
     findOrFail(id: unknown, columns?: Column[]): Promise<T>
-    async findOrFail(id: unknown, columns: Column[] = ['*']): Promise<T | T[]> {
+    async findOrFail(id: unknown, columns: Column[] = ['*']): Promise<T | KArray<T>> {
         if (Array.isArray(id)) {
             const ids = [...new Set(id)]
             const models = await this.findMany(ids, columns)

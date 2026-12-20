@@ -69,7 +69,7 @@ Selesai 2026-12-20, lihat [0010](decisions/0010-model-inti-fase-2.md). Builder m
 
 - [ ] `Collection` dengan method Laravel yang umum: `map`, `filter`, `reject`, `pluck`, `keyBy`, `groupBy`, `sortBy`, `first`, `last`, `contains`, `sum`, `avg`, `each`, `chunk`, `unique`, `values`, `toArray`, `toJSON`, dan lainnya.
 - [ ] `EloquentCollection`: `find`, `modelKeys`, `load`, `loadMissing`, `loadCount`, `fresh`, `makeHidden`, `toQuery`, `except`, `only`, `diff`, `intersect`.
-- [ ] `get()` mengembalikan `EloquentCollection`. **❓ keputusan:** turunan `Array` (bisa `for...of` dan spread langsung) atau class sendiri. Rekomendasi: turunan `Array`.
+- [x] `get()` mengembalikan koleksi: **diputuskan `KArray` dari j-kompact**, hasil berkunci `KObject`, opsi `returnPlainObject` ([0011](decisions/0011-collection-karray.md)). Method `Collection` Laravel di atas tidak dibuat ulang; method khusus koleksi model masih perlu diputuskan tempatnya.
 
 ## Fase 5: Relasi
 

@@ -1,4 +1,5 @@
-import type { Connection } from "../Database/Connection.ts"
+import { KArray, KObject } from "@jund-fauz/j-kompact"
+import type { Connection, ConnectionOptions } from "../Database/Connection.ts"
 import type { Row } from "../Database/Driver.ts"
 import { Expression } from "../Database/Expression.ts"
 import { Cursor, CursorPaginator } from "../Pagination/CursorPaginator.ts"
@@ -124,8 +125,23 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
 
     readonly grammar: Grammar
 
+    /** Options of this query; unset ones come from the connection (`ConnectionOptions`). */
+    queryOptions: ConnectionOptions = {}
+
     constructor(readonly connection: Connection) {
         this.grammar = connection.getQueryGrammar()
+    }
+
+    /** Overrides the connection's options for this query: `DB.table('users').options({ returnPlainObject: true })`. */
+    options(options: ConnectionOptions): this {
+        this.queryOptions = { ...this.queryOptions, ...options }
+
+        return this
+    }
+
+    /** Whether results are plain arrays and objects instead of `KArray` and `KObject`. */
+    returnsPlainObjects(): boolean {
+        return this.queryOptions.returnPlainObject ?? this.connection.options.returnPlainObject ?? false
     }
 
     // Select
@@ -876,8 +892,12 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
 
     // Reading
 
-    async get(columns: Column[] = ['*']): Promise<TRow[]> {
-        return this.getRows(columns) as Promise<TRow[]>
+    /**
+     * The rows as a `KArray`, fluent-ts's Collection (decision 0011); a row is a plain object, like
+     * Laravel's `stdClass`. ⚠ With `returnPlainObject` it is a plain array, though the type says `KArray`.
+     */
+    async get(columns: Column[] = ['*']): Promise<KArray<TRow>> {
+        return this.collect(await this.getRows(columns) as TRow[])
     }
 
     async first(columns: Column[] = ['*']): Promise<TRow | null> {
@@ -949,19 +969,19 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
      * Values of one column, or keyed by another column. ⚠ Laravel returns a Collection; until
      * Collections exist (phase 4) this is an array, or an object when `key` is given.
      */
-    pluck(column: string): Promise<unknown[]>
-    pluck(column: string, key: string): Promise<Record<string, unknown>>
-    async pluck(column: string, key?: string): Promise<unknown[] | Record<string, unknown>> {
+    pluck(column: string): Promise<KArray<unknown>>
+    pluck(column: string, key: string): Promise<KObject<unknown>>
+    async pluck(column: string, key?: string): Promise<KArray<unknown> | KObject<unknown>> {
         const valueName = this.stripTableForPluck(column)
         const rows = await this.onceWithColumns(key === undefined ? [column] : [column, key], () => this.runSelect())
 
         if (key === undefined) {
-            return rows.map(row => row[valueName])
+            return this.collect(rows.map(row => row[valueName]))
         }
 
         const keyName = this.stripTableForPluck(key)
 
-        return Object.fromEntries(rows.map(row => [String(row[keyName]), row[valueName]]))
+        return this.collectKeyed(Object.fromEntries(rows.map(row => [String(row[keyName]), row[valueName]])))
     }
 
     async implode(column: string, glue = ''): Promise<string> {
@@ -1457,6 +1477,16 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
     /** Plain rows, whatever `get` returns in a subclass (Eloquent hydrates models). */
     protected getRows(columns: Column[] = ['*']): Promise<Row[]> {
         return this.onceWithColumns(columns, () => this.runSelect())
+    }
+
+    /** A list as Laravel's Collection: a `KArray`, or the array itself with `returnPlainObject`. */
+    protected collect<T>(items: T[]): KArray<T> {
+        return (this.returnsPlainObjects() ? items : KArray.from(items)) as KArray<T>
+    }
+
+    /** A keyed result as a `KObject`, or the object itself with `returnPlainObject`. */
+    protected collectKeyed<T>(object: Record<string, T>): KObject<T> {
+        return (this.returnsPlainObjects() ? object : new KObject(object)) as KObject<T>
     }
 
     protected runSelect(): Promise<Row[]> {

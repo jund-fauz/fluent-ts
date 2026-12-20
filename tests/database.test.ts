@@ -60,7 +60,7 @@ for (const [name, url] of databases) {
         test('query builder on a table', async () => {
             const rows = await connection.table(table).where('deleted_at', '!=', null).get()
 
-            expect(rows.map(row => row.name)).toEqual(['Juli'])
+            expect([...rows.map(row => row.name)]).toEqual(['Juli'])
         })
 
         test('models', async () => {
@@ -75,7 +75,7 @@ for (const [name, url] of databases) {
         })
 
         test('bindings are not interpreted as SQL', async () => {
-            expect(await User.where('name', "x' OR '1'='1").get()).toEqual([])
+            expect([...await User.where('name', "x' OR '1'='1").get()]).toEqual([])
         })
 
         test('update and delete return the affected rows', async () => {

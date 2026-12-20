@@ -1,4 +1,4 @@
-export { Connection, type QueryExecuted } from "./Database/Connection.ts"
+export { Connection, type ConnectionOptions, type QueryExecuted } from "./Database/Connection.ts"
 export { DatabaseManager, DB } from "./Database/DatabaseManager.ts"
 export type { Driver, DriverResult, DriverSession, Row } from "./Database/Driver.ts"
 export { Expression } from "./Database/Expression.ts"

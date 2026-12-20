@@ -146,12 +146,12 @@ for (const [name, url] of databases) {
                 .havingRaw('count(*) > ?', [1])
                 .get()
 
-            expect(rows.map(row => [row.name, Number(row.total)])).toEqual([['Ana', 2]])
+            expect([...rows.map(row => [row.name, Number(row.total)])]).toEqual([['Ana', 2]])
 
             const left = await t().leftJoin(posts, join => join.on(`${users}.id`, `${posts}.user_id`).where(`${posts}.title`, 'like', 'Go%'))
                 .whereNotNull(`${posts}.id`)
                 .pluck(`${users}.name`)
-            expect(left).toEqual(['budi'])
+            expect([...left]).toEqual(['budi'])
         })
 
         test('aggregates', async () => {
@@ -172,14 +172,14 @@ for (const [name, url] of databases) {
             await expect(t().where('team', 'red').sole()).rejects.toBeInstanceOf(MultipleRecordsFoundException)
             await expect(t().where('name', 'Zed').sole()).rejects.toBeInstanceOf(RecordsNotFoundException)
             await expect(t().where('name', 'Zed').firstOrFail()).rejects.toBeInstanceOf(RecordNotFoundException)
-            expect(await t().orderBy('name').pluck('votes', 'name')).toEqual({ Ana: 5, Cici: 0, Dodi: 7, budi: 10 })
+            expect((await t().orderBy('name').pluck('votes', 'name')).toJSON()).toEqual({ Ana: 5, Cici: 0, Dodi: 7, budi: 10 })
         })
 
         test('order, limit, offset and union', async () => {
             expect(ids(await t().orderBy('votes', 'desc').skip(1).take(2).get())).toEqual(ids(await t().orderBy('votes', 'desc').forPage(1, 3).get()).slice(1))
 
             const union = await t().select('name').where('team', 'red').union(t().select('name').where('votes', 0)).get()
-            expect(union.map(row => row.name).sort()).toEqual(['Ana', 'Cici', 'budi'])
+            expect([...union.map(row => row.name)].sort()).toEqual(['Ana', 'Cici', 'budi'])
 
             const all = await t().select('team').where('team', 'red').unionAll(t().select('team').where('team', 'red')).get()
             expect(all).toHaveLength(4)
@@ -263,7 +263,7 @@ for (const [name, url] of databases) {
                 .joinLateral(q => q.fromTable(posts).select('title').whereColumn(`${posts}.user_id`, `${users}.id`).orderByDesc('id').limit(1), 'p')
                 .orderBy('name')
                 .pluck('title')
-            expect(latest).toEqual(['Belajar TypeScript', 'Go cepat'])
+            expect([...latest]).toEqual(['Belajar TypeScript', 'Go cepat'])
 
             expect(await db.table(posts).whereFullText('title', 'belajar', { language: 'simple' }).count()).toBe(2)
         })

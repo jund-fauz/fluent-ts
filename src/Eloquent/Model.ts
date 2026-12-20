@@ -1,3 +1,4 @@
+import type { KArray, KObject } from "@jund-fauz/j-kompact"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { DB, type DatabaseManager } from "../Database/DatabaseManager.ts"
 import type { Connection } from "../Database/Connection.ts"
@@ -233,7 +234,7 @@ export abstract class Model {
         return new this().setConnection(connection).newQuery() as Builder<T>
     }
 
-    static all<T extends Model>(this: ModelStatic<T>, columns: Column[] = ['*']): Promise<T[]> {
+    static all<T extends Model>(this: ModelStatic<T>, columns: Column[] = ['*']): Promise<KArray<T>> {
         return query(this).get(columns)
     }
 
@@ -445,19 +446,19 @@ export abstract class Model {
         return query(this).unless(value, callback, fallback)
     }
 
-    static find<T extends Model>(this: ModelStatic<T>, id: unknown[], columns?: Column[]): Promise<T[]>
+    static find<T extends Model>(this: ModelStatic<T>, id: unknown[], columns?: Column[]): Promise<KArray<T>>
     static find<T extends Model>(this: ModelStatic<T>, id: unknown, columns?: Column[]): Promise<T | null>
-    static find<T extends Model>(this: ModelStatic<T>, id: unknown, columns?: Column[]): Promise<T | T[] | null> {
+    static find<T extends Model>(this: ModelStatic<T>, id: unknown, columns?: Column[]): Promise<T | KArray<T> | null> {
         return query(this).find(id, columns)
     }
 
-    static findOrFail<T extends Model>(this: ModelStatic<T>, id: unknown[], columns?: Column[]): Promise<T[]>
+    static findOrFail<T extends Model>(this: ModelStatic<T>, id: unknown[], columns?: Column[]): Promise<KArray<T>>
     static findOrFail<T extends Model>(this: ModelStatic<T>, id: unknown, columns?: Column[]): Promise<T>
-    static findOrFail<T extends Model>(this: ModelStatic<T>, id: unknown, columns?: Column[]): Promise<T | T[]> {
+    static findOrFail<T extends Model>(this: ModelStatic<T>, id: unknown, columns?: Column[]): Promise<T | KArray<T>> {
         return query(this).findOrFail(id, columns)
     }
 
-    static findMany<T extends Model>(this: ModelStatic<T>, ids: unknown[], columns?: Column[]): Promise<T[]> {
+    static findMany<T extends Model>(this: ModelStatic<T>, ids: unknown[], columns?: Column[]): Promise<KArray<T>> {
         return query(this).findMany(ids, columns)
     }
 
@@ -509,9 +510,9 @@ export abstract class Model {
         return query(this).value(column)
     }
 
-    static pluck<T extends Model>(this: ModelStatic<T>, column: string): Promise<unknown[]>
-    static pluck<T extends Model>(this: ModelStatic<T>, column: string, key: string): Promise<Record<string, unknown>>
-    static pluck<T extends Model>(this: ModelStatic<T>, column: string, key?: string): Promise<unknown[] | Record<string, unknown>> {
+    static pluck<T extends Model>(this: ModelStatic<T>, column: string): Promise<KArray<unknown>>
+    static pluck<T extends Model>(this: ModelStatic<T>, column: string, key: string): Promise<KObject<unknown>>
+    static pluck<T extends Model>(this: ModelStatic<T>, column: string, key?: string): Promise<KArray<unknown> | KObject<unknown>> {
         return key === undefined ? query(this).pluck(column) : query(this).pluck(column, key)
     }
 

@@ -6,7 +6,7 @@
       "name": "fluent-ts",
       "dependencies": {
         "@boringnode/pluralize": "0.1.*",
-        "@jund-fauz/j-kompact": "npm:@jsr/jund-fauz__j-kompact@^0.3.3",
+        "@jund-fauz/j-kompact": "npm:@jsr/jund-fauz__j-kompact@^0.7.0",
       },
       "devDependencies": {
         "@types/bun": "latest",
@@ -19,7 +19,7 @@
   "packages": {
     "@boringnode/pluralize": ["@boringnode/pluralize@0.1.0", "", {}, "sha512-6NORDCcdciP9rliHQaqmwRCeoGt+2r27u6Pwis7RDZ8x3OgEhz0J+DP25hga6rAtLDE6CQBnMzGxtlPn3EOcQw=="],
 
-    "@jund-fauz/j-kompact": ["@jsr/jund-fauz__j-kompact@0.3.3", "https://npm.jsr.io/~/11/@jsr/jund-fauz__j-kompact/0.3.3.tgz", { "dependencies": { "dayjs": "^1.11.21" } }, "sha512-H9hVhvBrsdbVqsHteVX0Pddp52pG09t0SeHxH9EVHCJv9Y/zLyGqujpYtH5fApfdcsUxmu91QViNUh6Pbj+mPw=="],
+    "@jund-fauz/j-kompact": ["@jsr/jund-fauz__j-kompact@0.7.0", "https://npm.jsr.io/~/11/@jsr/jund-fauz__j-kompact/0.7.0.tgz", { "dependencies": { "dayjs": "^1.11.21" } }, "sha512-3Hd/uvE7uzwjgS64+OFZqHDjxKCRasFopOIMCxZmIbq+d1NaVFvPNPOmjMf8JOhZs9JGxQONc2zFjSbmitKyQw=="],
 
     "@types/bun": ["@types/bun@1.4.4", "", { "dependencies": { "bun-types": "1.4.4" } }, "sha512-9wkRDXUXK124pEnAutE6n/l18j+i9GC5IAHK8TmX/2nlySETmky0OU6yL5U8pW1AoKh++AN9auDCr647BfurjQ=="],
 
