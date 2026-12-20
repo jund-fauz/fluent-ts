@@ -1,3 +1,4 @@
+import { KObject } from "@jund-fauz/j-kompact"
 import type { Connection } from "../Database/Connection.ts"
 import type { Row } from "../Database/Driver.ts"
 import { Expression } from "../Database/Expression.ts"
@@ -5,9 +6,10 @@ import { UniqueConstraintViolationException } from "../Database/QueryException.t
 import type { Cursor, CursorPaginator } from "../Pagination/CursorPaginator.ts"
 import type { LengthAwarePaginator } from "../Pagination/LengthAwarePaginator.ts"
 import type { Paginator } from "../Pagination/Paginator.ts"
-import { Builder as QueryBuilder, type Bool, type CollectionResult, type Column, type Operator, type SubQuery } from "../Query/Builder.ts"
+import { Builder as QueryBuilder, type Bool, type CollectionResult, type Column, type KeyedResult, type Operator, type SubQuery } from "../Query/Builder.ts"
 import { RecordsNotFoundException } from "../Query/Exceptions.ts"
 import { ModelNotFoundException } from "./Exceptions.ts"
+import type { CastType } from "./Casts/CastsAttributes.ts"
 import type { Attributes, Model } from "./Model.ts"
 
 /**
@@ -180,6 +182,35 @@ export class Builder<T extends Model> extends QueryBuilder<T, ModelWhereArgs<T>>
 
             throw error
         }
+    }
+
+    /** Casts for this query only, Laravel's `withCasts`: the models it returns get them too. */
+    withCasts(casts: Record<string, CastType>): this {
+        this.model.mergeCasts(casts)
+
+        return this
+    }
+
+    /** Like Laravel, the values go through the model's accessor, cast or date handling when it has one. */
+    override pluck(column: string): Promise<CollectionResult<unknown>>
+    override pluck(column: string, key: string): Promise<KeyedResult<unknown>>
+    override async pluck(column: string, key?: string): Promise<CollectionResult<unknown> | KeyedResult<unknown>> {
+        const results = key === undefined ? await super.pluck(column) : await super.pluck(column, key)
+        const name = column.startsWith(`${this.model.getTable()}.`) ? column.slice(this.model.getTable().length + 1) : column
+
+        if (!this.model.hasAnyGetMutator(name) && !this.model.hasCast(name) && !this.model.getDates().includes(name)) {
+            return results
+        }
+
+        const transform = (value: unknown): unknown => this.model.newFromBuilder({ [name]: value }).getAttribute(name)
+
+        if (Array.isArray(results)) {
+            return this.collect(results.map(transform))
+        }
+
+        const entries = results instanceof KObject ? Object.entries(results.toJSON()) : Object.entries(results)
+
+        return this.collectKeyed(Object.fromEntries(entries.map(([each, value]) => [each, transform(value)])))
     }
 
     /** The attribute of the first model, like Laravel (a raw expression is read from the row). */

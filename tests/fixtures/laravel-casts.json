@@ -1,0 +1,205 @@
+{
+    "get int 0": 12,
+    "get int 1": 1000,
+    "get int 2": 1,
+    "get int 3": 1,
+    "get int 4": -3,
+    "get int 5": 0,
+    "get int 6": null,
+    "get int 7": 42,
+    "get float 0": 1.5,
+    "get float 1": "INF",
+    "get float 2": "NAN",
+    "get float 3": 0.0,
+    "get float 4": 1.0,
+    "get float 5": 0.001,
+    "get decimal2 0": "1.01",
+    "get decimal2 1": "1.01",
+    "get decimal2 2": "2.68",
+    "get decimal2 3": "-0.01",
+    "get decimal2 4": "0.00",
+    "get decimal2 5": "1000.00",
+    "get decimal2 6": "3.00",
+    "get decimal2 7": "0.13",
+    "get decimal2 8": "-1.50",
+    "get decimal2 9": "12.00",
+    "get decimal2 10": "0.00",
+    "get decimal0 0": "3",
+    "get decimal0 1": "-3",
+    "get decimal0 2": "0",
+    "get decimal invalid": {
+        "throws": "MathException"
+    },
+    "get bool 0": false,
+    "get bool 1": false,
+    "get bool 2": true,
+    "get bool 3": true,
+    "get bool 4": false,
+    "get bool 5": true,
+    "get bool 6": true,
+    "get bool 7": true,
+    "get string 0": "1",
+    "get string 1": "",
+    "get string 2": "12",
+    "get string 3": "1.5",
+    "get string 4": "0.3",
+    "get array 0": {
+        "a": 1
+    },
+    "get array 1": null,
+    "get array 2": [
+        1,
+        2
+    ],
+    "get array 3": null,
+    "get object": {
+        "object": {
+            "a": {
+                "b": 2
+            }
+        }
+    },
+    "get collection list": {
+        "collection": [
+            1,
+            2
+        ]
+    },
+    "get datetime 0": {
+        "date": "2026-12-20T14:18:26.000000+00:00"
+    },
+    "get datetime 1": {
+        "date": "2026-12-20T00:00:00.000000+00:00"
+    },
+    "get datetime 2": {
+        "date": "2026-12-20T21:18:26.000000+07:00"
+    },
+    "get datetime 3": {
+        "date": "2026-12-20T14:18:26.000000+00:00"
+    },
+    "get datetime 4": {
+        "date": "2026-12-20T14:18:26.000000+00:00"
+    },
+    "get date": {
+        "date": "2026-12-20T00:00:00.000000+00:00"
+    },
+    "get timestamp": 1797776306,
+    "get enum string": {
+        "enum": "active"
+    },
+    "get enum int from string": {
+        "enum": 2
+    },
+    "get enum invalid": {
+        "throws": "ValueError"
+    },
+    "get created_at": {
+        "date": "2026-12-20T14:18:26.000000+00:00"
+    },
+    "get accessor virtual": "jundi x",
+    "get accessor column": "Jundi",
+    "get missing accessor value": null,
+    "array datetime": "2026-12-20T14:18:26.000000Z",
+    "array date": "2026-12-20T00:00:00.000000Z",
+    "array custom date": "2026-12-20",
+    "array custom format": "Sun, 20 Dec 2026 14:18",
+    "array created_at": "2026-12-20T14:18:26.000000Z",
+    "array decimal": "1.01",
+    "array enum": "banned",
+    "array collection": {
+        "a": 1
+    },
+    "array as collection": [
+        1,
+        2
+    ],
+    "array accessor column": "Jundi",
+    "array bool": false,
+    "array encrypted": "secret",
+    "store datetime from Carbon": "2026-12-20 21:18:26",
+    "store datetime from string": "2026-12-20 21:18:26",
+    "store datetime from timestamp": "2026-12-20 14:18:26",
+    "store custom date": "2026-12-20 14:18:26",
+    "store array": "{\"a\":1,\"b\":[1,2]}",
+    "store int is not cast": "12abc",
+    "store enum": "banned",
+    "store enum value": 2,
+    "store enum invalid": {
+        "throws": "ValueError"
+    },
+    "store mutator": "jundi",
+    "store multi mutator": {
+        "first": "Jun",
+        "last": "Di"
+    },
+    "store as collection": "{\"x\":1}",
+    "dirty int same": false,
+    "dirty int different": true,
+    "dirty float epsilon": false,
+    "dirty bool same": false,
+    "dirty decimal same": false,
+    "dirty datetime same": true,
+    "dirty array reordered": true,
+    "dirty collection same": false,
+    "dirty string number": false,
+    "dirty uncast numeric": true,
+    "dirty encrypted same": false,
+    "inplace as collection": [
+        "[1,2]",
+        true
+    ],
+    "inplace as array object": [
+        "{\"a\":1,\"b\":2}",
+        true
+    ],
+    "inplace array cast is lost": [
+        "{\"a\":1}",
+        false
+    ],
+    "toArray full": {
+        "id": 5,
+        "first": "Jundi",
+        "last": "x",
+        "secret": "s",
+        "created_at": "2026-12-20T14:18:26.000000Z",
+        "b": true
+    },
+    "toArray hidden": {
+        "id": 5,
+        "first": "Jundi",
+        "created_at": "2026-12-20T14:18:26.000000Z",
+        "b": true
+    },
+    "toArray visible": {
+        "id": 5,
+        "first": "Jundi"
+    },
+    "toArray appends": {
+        "id": 5,
+        "first": "Jundi",
+        "last": "x",
+        "secret": "s",
+        "created_at": "2026-12-20T14:18:26.000000Z",
+        "b": true,
+        "full_name": "jundi x"
+    },
+    "toArray appends hidden": {
+        "id": 5,
+        "first": "Jundi",
+        "last": "x",
+        "secret": "s",
+        "created_at": "2026-12-20T14:18:26.000000Z",
+        "b": true
+    },
+    "toArray makeVisible with visible": [
+        "id",
+        "first"
+    ],
+    "json": "{\"id\":5,\"first\":\"Jundi\",\"last\":\"x\",\"secret\":\"s\",\"created_at\":\"2026-12-20T14:18:26.000000Z\",\"b\":true}",
+    "getOriginal cast": true,
+    "getRawOriginal": "1",
+    "id cast": 5,
+    "freshTimestampString": "2026-12-20 14:18:26",
+    "fromDateTime date only": "2026-12-20 00:00:00",
+    "serialize now": "2026-12-20T14:18:26.123456Z"
+}

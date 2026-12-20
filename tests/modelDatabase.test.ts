@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
-import { DB, MassAssignmentException, MissingAttributeException, Model, ModelNotFoundException, MultipleRecordsFoundException, type Connection } from "fluent-ts"
+/// <reference lib="esnext.temporal" />
+import { KArray } from "@jund-fauz/j-kompact"
+import { AsCollection, DB, Encrypter, MassAssignmentException, MissingAttributeException, Model, ModelNotFoundException, MultipleRecordsFoundException, temporal, type Connection } from "fluent-ts"
 import { BunDriver } from "fluent-ts/bun"
 
 // Remote test servers answer in about 300 ms per query.
@@ -13,22 +15,27 @@ const databases = [
 ] as const
 
 const ddl = {
-    sqlite: { id: 'integer primary key autoincrement', time: 'text' },
-    mariadb: { id: 'integer auto_increment primary key', time: 'datetime' },
-    mysql: { id: 'integer auto_increment primary key', time: 'datetime' },
-    pgsql: { id: 'serial primary key', time: 'timestamp' },
+    sqlite: { id: 'integer primary key autoincrement', time: 'text', json: 'text', bool: 'integer', date: 'text' },
+    mariadb: { id: 'integer auto_increment primary key', time: 'datetime', json: 'json', bool: 'boolean', date: 'date' },
+    mysql: { id: 'integer auto_increment primary key', time: 'datetime', json: 'json', bool: 'boolean', date: 'date' },
+    pgsql: { id: 'serial primary key', time: 'timestamp', json: 'jsonb', bool: 'boolean', date: 'date' },
 }
+
+Model.encryptUsing(new Encrypter('base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY='))
 
 const timestamp = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/
 
-/** MariaDB and PostgreSQL return datetime columns as `Date`, SQLite as text. */
-const yearOf = (value: unknown): number => value instanceof Date ? value.getUTCFullYear() : Number(String(value).slice(0, 4))
+/** Timestamps read as Temporal dates, whatever the driver returned (`Date` on MariaDB and PostgreSQL, text on SQLite). */
+const yearOf = (value: Temporal.ZonedDateTime | null): number => value!.year
+
+enum Status { Draft = 'draft', Live = 'live' }
 
 for (const [name, url] of databases) {
     describe.skipIf(!url)(`models on ${name}`, () => {
         const suffix = crypto.randomUUID().slice(0, 8)
         const table = `fluent_members_${suffix}`
         const tagsTable = `fluent_tags_${suffix}`
+        const itemsTable = `fluent_items_${suffix}`
         const connectionName = `model-${name}`
         const types = ddl[name]
         let db: Connection
@@ -42,8 +49,8 @@ for (const [name, url] of databases) {
             declare name: string
             declare email: string
             declare votes: number
-            declare created_at: unknown
-            declare updated_at: unknown
+            declare created_at: Temporal.ZonedDateTime | null
+            declare updated_at: Temporal.ZonedDateTime | null
         }
 
         /** Every attribute guarded, like a model without `fillable`. */
@@ -69,16 +76,41 @@ for (const [name, url] of databases) {
             declare label: string
         }
 
+        /** Every kind of cast, stored in the dialect's own column types. */
+        class Item extends Model {
+            static override table = itemsTable
+            static override connection = connectionName
+            static override timestamps = false
+            static override guarded: string[] = []
+            static override hidden = ['secret']
+            static override casts = {
+                meta: 'array', active: 'bool', price: 'decimal:2', born: 'date', seen_at: 'datetime',
+                secret: 'encrypted', status: Status, tags: AsCollection,
+            }
+
+            declare id: number
+            declare meta: Record<string, unknown> | null
+            declare active: boolean
+            declare price: string
+            declare born: Temporal.ZonedDateTime | null
+            declare seen_at: Temporal.ZonedDateTime | null
+            declare secret: string | null
+            declare status: Status
+            declare tags: KArray<string> | null
+        }
+
         beforeAll(async () => {
             db = DB.addConnection(new BunDriver(url!), connectionName)
 
             await db.statement(`create table ${table} (id ${types.id}, name varchar(50) not null, email varchar(100) not null unique, votes integer not null default 0, created_at ${types.time} null, updated_at ${types.time} null)`)
             await db.statement(`create table ${tagsTable} (slug varchar(50) primary key, label varchar(50) not null)`)
+            await db.statement(`create table ${itemsTable} (id ${types.id}, meta ${types.json} null, active ${types.bool} not null, price decimal(8, 2) not null, born ${types.date} null, seen_at ${types.time} null, secret text null, status varchar(10) not null, tags text null)`)
         })
 
         afterAll(async () => {
             await db.statement(`drop table if exists ${table}`)
             await db.statement(`drop table if exists ${tagsTable}`)
+            await db.statement(`drop table if exists ${itemsTable}`)
             await DB.purge(connectionName)
         })
 
@@ -88,8 +120,9 @@ for (const [name, url] of databases) {
             expect(ana.exists).toBe(true)
             expect(ana.wasRecentlyCreated).toBe(true)
             expect(Number(ana.id)).toBeGreaterThan(0)
-            expect(ana.created_at).toMatch(timestamp)
-            expect(ana.updated_at).toBe(ana.created_at)
+            expect(ana.getAttributes().created_at).toMatch(timestamp)
+            expect(ana.created_at).toBeInstanceOf(temporal.ZonedDateTime)
+            expect(ana.updated_at!.equals(ana.created_at!)).toBe(true)
             expect(ana.isDirty()).toBe(false)
 
             const found = await Member.find(ana.id)
@@ -282,6 +315,44 @@ for (const [name, url] of databases) {
             expect(copy.created_at).toBeNull()
             expect(copy.name).toBe('Ana')
             expect(copy.isNot(ana)).toBe(true)
+        })
+
+        test('casts round trip through the database', async () => {
+            const created = await Item.create({
+                meta: { lang: 'id', n: [1, 2] }, active: true, price: '19.5', born: '2000-02-29',
+                seen_at: temporal.ZonedDateTime.from('2026-12-20T21:18:26[Asia/Jakarta]'), secret: 'rahasia', status: Status.Live, tags: ['a'],
+            })
+            const item = (await Item.find(created.id))!
+
+            expect(item.meta).toEqual({ lang: 'id', n: [1, 2] })
+            expect(item.active).toBe(true)
+            expect(item.price).toBe('19.50')
+            expect(item.born!.toPlainDate().toString()).toBe('2000-02-29')
+            // Stored as the zone's wall time, like Laravel: 21:18:26 read back as UTC.
+            expect(item.seen_at!.toPlainDateTime().toString()).toBe('2026-12-20T21:18:26')
+            expect(item.secret).toBe('rahasia')
+            expect(item.getRawOriginal('secret')).not.toBe('rahasia')
+            expect(item.status).toBe(Status.Live)
+            expect([...item.tags!]).toEqual(['a'])
+            expect(item.isDirty()).toBe(false)
+
+            item.tags!.push('b')
+            // An equal value through the cast is not a change (true vs 1).
+            item.setAttribute('active', 1)
+            expect(item.getDirty()).toEqual({ tags: '["a","b"]' })
+            await item.save()
+            expect([...(await Item.find(item.id))!.tags!]).toEqual(['a', 'b'])
+
+            const json = JSON.parse(JSON.stringify(item))
+            expect(json.secret).toBeUndefined()
+            expect(json.price).toBe('19.50')
+            expect(json.born).toBe('2000-02-29T00:00:00.000000Z')
+            expect(json.seen_at).toBe('2026-12-20T21:18:26.000000Z')
+            expect(json.active).toBe(true)
+
+            expect([...await Item.pluck('price')]).toEqual(['19.50'])
+            expect([...await Item.withCasts({ price: 'int' }).pluck('price')]).toEqual([19])
+            expect((await Item.query().withCasts({ price: 'float' }).firstOrFail()).price as unknown).toBe(19.5)
         })
 
         test('delete and destroy', async () => {

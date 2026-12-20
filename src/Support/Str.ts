@@ -13,6 +13,18 @@ export const Str = {
         return words.replace(/(.)(?=[A-Z])/g, `$1${delimiter}`).toLowerCase()
     },
 
+    /** Laravel's `Str::studly`: `first_name` and `first-name` become `FirstName`. */
+    studly(value: string): string {
+        return value.split(/[\s_-]+/).filter(word => word !== '').map(word => word[0]!.toUpperCase() + word.slice(1)).join('')
+    },
+
+    /** Laravel's `Str::camel`: `first_name` becomes `firstName`. */
+    camel(value: string): string {
+        const studly = Str.studly(value)
+
+        return studly.charAt(0).toLowerCase() + studly.slice(1)
+    },
+
     /** Laravel's `Str::plural`, through the Doctrine Inflector port. */
     plural(value: string): string {
         return pluralize(value)

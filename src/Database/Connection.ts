@@ -4,6 +4,7 @@ import type { Dialect } from "../Query/Dialect.ts"
 import { grammarFor, type Grammar } from "../Query/Grammars/index.ts"
 import type { Driver, DriverResult, DriverSession, Row } from "./Driver.ts"
 import { Expression } from "./Expression.ts"
+import { asDateTime, formatDate, isDateValue } from "../Support/Date.ts"
 import { QueryException, UniqueConstraintViolationException } from "./QueryException.ts"
 
 /** Settings of a connection that are not part of the driver. */
@@ -150,11 +151,11 @@ export class Connection {
         return result
     }
 
-    /** Laravel's `prepareBindings`: dates become `Y-m-d H:i:s` (UTC), booleans become 1/0 except on PostgreSQL. */
+    /** Laravel's `prepareBindings`: dates (`Date`, Temporal) are written in the grammar's date format, booleans become 1/0 except on PostgreSQL. */
     prepareBindings(bindings: unknown[]): unknown[] {
         return bindings.map(value => {
-            if (value instanceof Date) {
-                return value.toISOString().slice(0, 19).replace('T', ' ')
+            if (isDateValue(value)) {
+                return formatDate(asDateTime(value), this.#grammar.getDateFormat())
             }
 
             if (typeof value === 'boolean' && this.driver.dialect !== 'pgsql') {
