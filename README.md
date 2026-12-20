@@ -38,6 +38,7 @@ const page = await User.where("name", "like", "J%").paginate(15)
 - [Connections](#connections)
 - [Query builder](#query-builder)
 - [Models](#models)
+- [Casts, accessors and serialization](#casts-accessors-and-serialization)
 - [Collections: KArray and KObject](#collections-karray-and-kobject)
 - [Transactions](#transactions)
 - [CLI](#cli)
@@ -51,7 +52,7 @@ const page = await User.where("name", "like", "J%").paginate(15)
 |---|---|
 | Query builder (selects, wheres, joins, unions, aggregates, chunk/lazy, inserts, upserts, updates, deletes, locks, pagination) | Done |
 | Model core (find, save, create, update, delete, mass assignment, timestamps, dirty tracking) | Done |
-| Casts, accessors and mutators, serialization (`hidden`, `appends`) | Not yet |
+| Casts, accessors and mutators, serialization (`hidden`, `appends`) | Done |
 | Relationships and eager loading | Not yet |
 | Scopes, soft deletes, events and observers | Not yet |
 | Schema builder, migrations, seeders and factories | Not yet |
@@ -61,12 +62,14 @@ is in [notes/decisions](notes/decisions) (in Indonesian).
 
 ## Requirements
 
-- **Runtime:** Bun 1.4 or newer. The core talks to the database through a `Driver` interface, so other
+- **Runtime:** Bun 1.4 or newer, with first-class support: everything is built and tested on Bun first. The core talks to the database through a `Driver` interface, so other
   runtimes can be added later; only `BunDriver` (on `Bun.sql`) exists now.
 - **Databases:** SQLite, MariaDB and PostgreSQL. MySQL connects through the MariaDB driver and grammar,
   with exceptions where the two differ, but it is **not officially supported** yet: it is not tested
   against a real server.
-- **TypeScript** 7 (peer dependency).
+- **TypeScript** 7 (peer dependency), for `Temporal` types and standard decorators (`@attribute`).
+- **Dates:** `Temporal` from the runtime (Bun, Node 26+), otherwise the bundled `temporal-polyfill`.
+  On Node, `@attribute` needs a `tsc` build: Node's type stripping does not run decorators.
 
 ## Connections
 
@@ -195,6 +198,60 @@ mode with `Model.shouldBeStrict()`.
 **Mass assignment** follows Laravel: without `fillable`, every attribute is guarded and `fill`/`create`
 throw `MassAssignmentException`.
 
+## Casts, accessors and serialization
+
+```ts
+import { Attribute, AsCollection, attribute, Model } from "fluent-ts"
+
+enum Status { Draft = "draft", Live = "live" }
+
+class Post extends Model {
+    static override casts = {
+        published_at: "datetime",       // a Temporal ZonedDateTime
+        price: "decimal:2",             // "19.50"
+        is_featured: "bool",
+        options: "array",
+        tags: AsCollection,             // a KArray, changes in place are saved
+        secret: "encrypted",            // Laravel's payload, key from APP_KEY
+        status: Status,                 // a TypeScript enum
+    }
+    static override hidden = ["secret"]
+    static override appends = ["excerpt"]
+
+    declare title: string
+    declare excerpt: string
+    declare published_at: Temporal.ZonedDateTime | null
+
+    // Laravel's `protected function title(): Attribute`: for the `title` column
+    @attribute("title") protected titleAttribute() {
+        return Attribute.make({ get: value => value.trim(), set: value => value.trim() })
+    }
+
+    // `excerpt`: the method name in snake_case
+    @attribute protected excerpt() {
+        return Attribute.get((_value, attributes) => String(attributes.body).slice(0, 100))
+    }
+}
+
+JSON.stringify(post) // casts, accessors, appends; no `secret`; dates as "2026-12-20T14:18:26.000000Z"
+await Post.withCasts({ price: "float" }).get()
+```
+
+Every built-in cast of Laravel is there: `int`, `float`, `decimal:<n>`, `string`, `bool`,
+`array`/`json`/`object`, `collection`, `date`, `datetime`, `immutable_datetime`, `datetime:<format>`,
+`timestamp`, `hashed`, `json:unicode`, `encrypted` and `encrypted:array|collection|json|object`, enums, and cast classes
+(`CastsAttributes`, `CastsInboundAttributes`, `Castable`, `[Class, ...args]`, `AsCollection`,
+`AsArrayObject`, `AsEncryptedCollection`, `AsEncryptedArrayObject`). They behave like Eloquent 12: the
+tests compare 139 cases with the output of Eloquent itself.
+
+Dates are [Temporal](https://tc39.es/proposal-temporal/docs/) `ZonedDateTime` values, Laravel's Carbon,
+in the app time zone (`APP_TIMEZONE` or `setTimezone()`, UTC by default, Laravel's `app.timezone`); `created_at` and `updated_at` read as dates too. On a runtime without `Temporal`, fluent-ts
+falls back to `temporal-polyfill` without installing it globally; use the exported `temporal` for
+`instanceof` checks. Hidden and visible attributes can be changed per model: `makeVisible`,
+`makeHidden`, `setHidden`, `setVisible`, `append`, `setAppends`. A path inside a JSON column is set like
+Laravel: `post["options.theme"] = "dark"` or `fill({ "options.theme": "dark" })` (`.` where Laravel writes `->`). The `hashed` cast
+hashes with bcrypt (or argon, `HASH_DRIVER`) through `Bun.password`, in PHP's format.
+
 ## Collections: KArray and KObject
 
 Where Laravel returns a `Collection`, fluent-ts returns a `KArray` from
@@ -282,6 +339,11 @@ things cannot be the same:
 - `lazy`, `lazyById` and `cursor` are async generators (`for await`); `cursor` loads every row.
 - `unguarded(fn)` and `withoutTimestamps(fn)` only apply inside `fn`, also when it is async.
 - `dd()` exits the process.
+- Accessors and mutators are `@attribute` methods: JavaScript cannot see the `Attribute` return type
+  Laravel looks for. For a one-word column, name the attribute: `@attribute("title") titleAttribute()`.
+- JSON paths use `.` (`options.theme`) where Laravel writes `->`, in models and in queries. In a query, leading steps that name a table or alias of the query qualify the column (`users.options.theme`); otherwise the first step is the column. Updating a JSON path (`json_set`) is not supported yet.
+- Dates are Temporal `ZonedDateTime` values instead of Carbon; `app.timezone` is `APP_TIMEZONE` or `setTimezone()`.
+- An enum cast that gets a value the enum does not have throws `RangeError` (PHP: `ValueError`).
 
 Each difference is listed in [notes/decisions](notes/decisions) with its reason.
 

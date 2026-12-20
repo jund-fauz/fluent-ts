@@ -119,15 +119,31 @@ describe('where', () => {
         ['mariadb', "select * from `u` where json_unquote(json_extract(`meta`, '$.\"lang\"')) = ? and json_unquote(json_extract(`meta`, '$.\"a\"[0]')) = ?"],
         ['pgsql', `select * from "u" where "meta"->>'lang' = ? and "meta"->'a'->>0 = ?`],
     ] as const)('JSON paths on %s', (dialect, sql) => {
-        expect(connections[dialect].table('u').where('meta->lang', 'en').where('meta->a->0', 'x').toSql()).toBe(sql)
+        expect(connections[dialect].table('u').where('meta.lang', 'en').where('meta.a.0', 'x').toSql()).toBe(sql)
+    })
+
+    test("'.' tells table.column from a JSON path by the query's tables", () => {
+        expect(sqlite.table('users').where('users.meta.lang', 'en').where('users.id', 1).toSql())
+            .toBe(`select * from "users" where json_extract("users"."meta", '$."lang"') = ? and "users"."id" = ?`)
+        expect(sqlite.table('users as u').join('posts as p', 'p.user_id', '=', 'u.id').where('p.meta.lang', 'en').orderBy('meta.rank').toSql())
+            .toBe(`select * from "users" as "u" inner join "posts" as "p" on "p"."user_id" = "u"."id" where json_extract("p"."meta", '$."lang"') = ? order by json_extract("meta", '$."rank"') asc`)
+        expect(sqlite.table('users').whereExists(q => q.fromTable('posts').whereColumn('posts.user_id', 'users.id').where('posts.meta.draft', true)).toSql())
+            .toBe(`select * from "users" where exists (select * from "posts" where "posts"."user_id" = "users"."id" and json_extract("posts"."meta", '$."draft"') = ?)`)
+        expect(sqlite.table('users').select('users.*', 'meta.lang as lang').toSql())
+            .toBe(`select "users".*, json_extract("meta", '$."lang"') as "lang" from "users"`)
+        expect(sqlite.table('main.users').where('main.users.id', 1).toSql()).toBe(`select * from "main"."users" where "main"."users"."id" = ?`)
+    })
+
+    test('updating a JSON path is refused', async () => {
+        expect(sqlite.table('users').update({ 'meta.lang': 'en' })).rejects.toThrow('JSON path')
     })
 
     test('JSON contains and length', () => {
-        expect(maria.table('u').whereJsonContains('meta->tags', 'php').whereJsonLength('meta->tags', '>', 1).toSql())
+        expect(maria.table('u').whereJsonContains('meta.tags', 'php').whereJsonLength('meta.tags', '>', 1).toSql())
             .toBe("select * from `u` where json_contains(`meta`, ?, '$.\"tags\"') and json_length(`meta`, '$.\"tags\"') > ?")
-        expect(pg.table('u').whereJsonDoesntContain('meta->tags', ['php']).whereJsonLength('meta->tags', 2).toSql())
+        expect(pg.table('u').whereJsonDoesntContain('meta.tags', ['php']).whereJsonLength('meta.tags', 2).toSql())
             .toBe(`select * from "u" where not ("meta"->'tags')::jsonb @> ? and jsonb_array_length(("meta"->'tags')::jsonb) = ?`)
-        expect(pg.table('u').whereJsonContains('meta->tags', ['php']).getBindings()).toEqual(['["php"]'])
+        expect(pg.table('u').whereJsonContains('meta.tags', ['php']).getBindings()).toEqual(['["php"]'])
         expect(() => sqlite.table('u').whereJsonContains('meta', 1).toSql()).toThrow('does not support JSON contains')
     })
 

@@ -1,0 +1,10 @@
+{
+  // Codespace for comparing fluent-ts with real Laravel (decision 0018): PHP and Composer live here,
+  // never on the developer's laptop. Eloquent is installed by tests/fixtures/composer.json.
+  // A prebuilt PHP image: the PHP feature compiles from source and fails when "latest" is newer than its extensions support.
+  "name": "fluent-ts (Laravel comparison)",
+  "image": "mcr.microsoft.com/devcontainers/php:8.4",
+  // `gh codespace ssh` needs an SSH server, which this image does not have.
+  "features": { "ghcr.io/devcontainers/features/sshd:1": {} },
+  "postCreateCommand": "cd tests/fixtures && composer install --no-interaction --no-progress"
+}

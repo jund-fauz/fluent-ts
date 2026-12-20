@@ -34,7 +34,7 @@ export function validUsage() {
 export function modelBuilderUsage() {
     // Qualified columns and JSON paths are not checked against the model.
     User.where('users.id', 1)
-    User.query().where('meta->lang', 'id')
+    User.query().where('meta.lang', 'id')
     // A nested where gets the model's builder.
     User.where(query => query.where('id', 1).orWhere('name', 'x'))
     // @ts-expect-error unknown column inside a nested where

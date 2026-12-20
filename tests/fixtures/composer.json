@@ -1,0 +1,15 @@
+{
+    "description": "Eloquent for the Laravel comparison fixtures (decision 0018). Install only in the Codespace.",
+    "require": {
+        "php": "^8.2",
+        "ext-openssl": "*",
+        "ext-pdo_sqlite": "*",
+        "illuminate/config": "12.77.0",
+        "illuminate/database": "12.77.0",
+        "illuminate/encryption": "12.77.0",
+        "illuminate/hashing": "12.77.0"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

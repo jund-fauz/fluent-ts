@@ -49,12 +49,27 @@ Baca file ini sebelum mulai kerja, supaya masalah yang sama tidak dipecahkan ula
 
 ## Model (Proxy)
 
+- **Accessor untuk kolom satu kata: jangan beri method nama yang sama dengan kolomnya.** `@attribute title()` membuat `declare title: string` ditolak tsc ("Duplicate identifier"). Saat runtime properti tetap membaca atribut, tapi type-nya type method. Pakai `@attribute('title') titleAttribute()`.
+- **Jangan cari method lewat `this[nama]` di dalam model.** Nama yang tidak ada dibaca Proxy sebagai atribut, lalu memanggil `getAttribute` lagi (stack overflow). Baca dari prototype (`Object.getPrototypeOf(this)`).
+- **PostgreSQL `jsonb` mengurutkan ulang key objek** (`{"lang","n"}` kembali sebagai `{"n","lang"}`). Cast `array`/`json` membandingkan urutan seperti `===` PHP, jadi objek sama dengan urutan lain terhitung berubah. Laravel di pg juga begitu.
+- **SQLite tidak membulatkan kolom `decimal(8, 2)`**: `19.999` tersimpan apa adanya, MariaDB dan pg menyimpan `20.00`. Tes nilai desimal pakai angka yang pas dua digit.
+
 - **Kolom model wajib `declare`.** Class field (`name: string` atau `name = ''`) jadi properti sendiri di setiap instance dan menutupi atribut dari database, karena Proxy membaca properti yang ada lebih dulu. Lihat [0008](decisions/0008-atribut-model-lewat-proxy.md).
 - **Jangan pakai field `#private` di `Model`.** Method dipanggil dengan `this` = Proxy, dan `#field` lewat Proxy melempar TypeError.
 
 ## Git
 
 - **`git rm --cached -r .` mengosongkan index**, file yang sudah di-commit jadi tercatat "dihapus". Pulihkan dengan `git reset -q`; file di disk tidak tersentuh.
+
+- **`Date` dari driver dibaca sebagai jam dinding field UTC-nya, bukan sebagai instant.** `Bun.sql` mengembalikan kolom `datetime` tanpa zona sebagai `Date` UTC, padahal isinya jam dinding zona aplikasi. Dengan `APP_TIMEZONE` selain UTC, `new Date()` buatan sendiri ikut dibaca begitu (bergeser), jadi pakai Temporal untuk nilai buatan sendiri. Kolom pg `timestamptz` juga terkena.
+- **`Bun.password` menulis bcrypt dengan awalan `$2b$`**, PHP `$2y$` (algoritmanya sama). `BunHasher` mengganti awalannya, dan `Bun.password.verify` menerima keduanya.
+
+## Laravel pembanding
+
+- **Feature `ghcr.io/devcontainers/features/php` dengan `version: latest` gagal** dan Codespace jatuh ke *recovery container* (Alpine, tanpa PHP; `gh codespace list` lama di "Provisioning"). Sebabnya: feature itu mengompilasi PHP dari source (lebih dari 10 menit), "latest" memilih PHP 8.6.1, dan ekstensinya hanya mendukung versi di bawah 8.6. Cara yang benar: image jadi `mcr.microsoft.com/devcontainers/php:8.4` + feature `sshd` (tanpa sshd, `gh codespace ssh` tidak bisa). Kalau `devcontainer.json` diubah, hapus lalu buat ulang Codespace-nya, karena `rebuild` memakai checkout lama.
+
+- **Jangan pasang Composer atau Laravel di laptop** (aturan pengguna, storage). Pembanding Eloquent jalan di Codespace, lihat `tests/fixtures/README.md`. Pernah terlanjur dipasang di scratchpad lalu dihapus (2026-12-20).
+- **Skrip pembanding butuh `tests/fixtures/vendor/`**, yang hanya ada di Codespace setelah `composer install` (otomatis lewat `.devcontainer`).
 
 ## Shell dan Windows
 

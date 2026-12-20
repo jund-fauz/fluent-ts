@@ -1,11 +1,20 @@
+/// <reference lib="esnext.temporal" />
+import { KArray, KObject } from "@jund-fauz/j-kompact"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { DB, type DatabaseManager } from "../Database/DatabaseManager.ts"
 import type { Connection } from "../Database/Connection.ts"
 import type { Row } from "../Database/Driver.ts"
 import type { CollectionResult, Column, KeyedResult } from "../Query/Builder.ts"
-import { formatDate } from "../Support/Date.ts"
+import { asDateTime, formatDate, getTimezone, isDateValue, serializeDate } from "../Support/Date.ts"
+import type { Encrypter } from "../Support/Encrypter.ts"
+import type { Hasher } from "../Support/Hasher.ts"
+import { temporal } from "../Support/Temporal.ts"
 import { Str } from "../Support/Str.ts"
 import { Builder } from "./Builder.ts"
+import { attributeNameOf, type Attribute } from "./Casts/Attribute.ts"
+import type { Castable, Caster, CasterClass, CastType, EnumLike, SerializesCastableAttributes } from "./Casts/CastsAttributes.ts"
+import { AsArrayObject, AsCollection, AsEncryptedArrayObject, AsEncryptedCollection } from "./Casts/ClassCasts.ts"
+import { asDecimal, asJson, currentEncrypter, currentHasher, encryptUsing, enumFrom, hashUsing, setPath, fromJson, jsonEquals, strictEquals, toBool, toFloat, toInt, toText } from "./Casts/values.ts"
 import { MassAssignmentException, MissingAttributeException } from "./Exceptions.ts"
 
 /** A model class: what static methods need from `this`. */
@@ -22,6 +31,42 @@ export type Attributes<T> = {
 /** Per-instance settings kept under symbols, so they never collide with a column. */
 const CONNECTION = Symbol('connection')
 const TABLE = Symbol('table')
+const CASTS = Symbol('casts')
+const HIDDEN = Symbol('hidden')
+const VISIBLE = Symbol('visible')
+const APPENDS = Symbol('appends')
+const CLASS_CAST_CACHE = Symbol('classCastCache')
+const ATTRIBUTE_CAST_CACHE = Symbol('attributeCastCache')
+
+/** Laravel's `$primitiveCastTypes`: casts that leave `null` as `null`. */
+const primitiveCastTypes = new Set([
+    'array', 'bool', 'boolean', 'collection', 'custom_datetime', 'date', 'datetime', 'decimal', 'double', 'encrypted',
+    'encrypted:array', 'encrypted:collection', 'encrypted:json', 'encrypted:object', 'float', 'hashed', 'immutable_date',
+    'immutable_datetime', 'immutable_custom_datetime', 'int', 'integer', 'json', 'json:unicode', 'object', 'real', 'string', 'timestamp',
+])
+
+/** A mutator's or caster's result: a plain object sets several attributes, anything else the one key. */
+function normalizeCastResponse(key: string, value: unknown): Row {
+    const plain = typeof value === 'object' && value !== null && !Array.isArray(value)
+        && [Object.prototype, null].includes(Object.getPrototypeOf(value))
+
+    return plain ? value as Row : { [key]: value }
+}
+
+/** Laravel's `Arrayable`: a `KArray`/`KObject` becomes a plain array/object, a value with `toArray()` (a model, a paginator) its array. */
+function toArrayable(value: unknown): unknown {
+    if (value instanceof KArray) {
+        return [...value]
+    }
+
+    if (value instanceof KObject) {
+        return value.toJSON()
+    }
+
+    return typeof value === 'object' && value !== null && typeof (value as { toArray?: unknown }).toArray === 'function'
+        ? (value as { toArray(): unknown }).toArray()
+        : value
+}
 
 /** Keys JavaScript itself probes on any object (`await`, test matchers); never attributes. */
 const protocolKeys = new Set(['then', 'asymmetricMatch', 'nodeType', '$$typeof', 'toBSON'])
@@ -33,23 +78,30 @@ const protocolKeys = new Set(['then', 'asymmetricMatch', 'nodeType', '$$typeof',
  */
 const attributeAccess: ProxyHandler<Model> = {
     get(target, key, receiver) {
-        if (typeof key === 'symbol' || key in target) {
+        if (typeof key === 'symbol') {
             return Reflect.get(target, key, receiver)
+        }
+
+        if (key in target) {
+            const value = Reflect.get(target, key, receiver)
+
+            // `@attribute name()` for the `name` column: the property is the attribute, not the method.
+            return attributeNameOf(value) === key ? (receiver as Model).getAttribute(key) : value
         }
 
         if (protocolKeys.has(key)) {
             return undefined
         }
 
-        return target.getAttribute(key)
+        return (receiver as Model).getAttribute(key)
     },
 
     set(target, key, value, receiver) {
-        if (typeof key === 'symbol' || key in target) {
+        if (typeof key === 'symbol' || (key in target && attributeNameOf(Reflect.get(target, key)) !== key)) {
             return Reflect.set(target, key, value, receiver)
         }
 
-        target.setAttribute(key, value)
+        (receiver as Model).setAttribute(key, value)
 
         return true
     },
@@ -114,6 +166,23 @@ abstract class BaseModel {
     /** Attributes `fill` refuses; `['*']` (the default) refuses all unless `fillable` lists them. */
     static guarded: string[] = ['*']
 
+    /**
+     * Attribute casts, Laravel's `$casts`: `int`, `float`, `decimal:2`, `string`, `bool`, `array`/`json`/`object`,
+     * `collection` (a `KArray`), `date`/`datetime`/`immutable_datetime` (Temporal `ZonedDateTime`, optionally
+     * `datetime:Y-m-d` for serialization), `timestamp`, `encrypted` (and `encrypted:array`, ...), a TypeScript
+     * enum, or a cast class (`CastsAttributes`, `Castable`, `[Class, ...args]`).
+     */
+    static casts: Record<string, CastType> = {}
+
+    /** Attributes `toArray` and `toJSON` leave out. */
+    static hidden: string[] = []
+
+    /** When not empty, the only attributes `toArray` and `toJSON` write. */
+    static visible: string[] = []
+
+    /** Accessors (`@attribute` methods) `toArray` and `toJSON` add. */
+    static appends: string[] = []
+
     /** Where models get their connections from (Laravel's connection resolver). */
     static resolver: DatabaseManager = DB
 
@@ -131,6 +200,12 @@ abstract class BaseModel {
 
     declare [CONNECTION]?: string
     declare [TABLE]?: string
+    declare [CASTS]?: Record<string, CastType>
+    declare [HIDDEN]?: string[]
+    declare [VISIBLE]?: string[]
+    declare [APPENDS]?: string[]
+    declare [CLASS_CAST_CACHE]?: Row
+    declare [ATTRIBUTE_CAST_CACHE]?: Row
 
     /** Like Laravel, `new User({ ... })` fills the model through mass assignment. */
     constructor(attributes: Row = {}) {
@@ -153,6 +228,24 @@ abstract class BaseModel {
 
     static getConnection(): Connection {
         return this.resolver.connection(this.connection)
+    }
+
+    /** The encrypter of the `encrypted` casts; by default from `APP_KEY` like Laravel. */
+    static encryptUsing(encrypter: Encrypter | undefined): void {
+        encryptUsing(encrypter)
+    }
+
+    static currentEncrypter(): Encrypter {
+        return currentEncrypter()
+    }
+
+    /** The hasher of the `hashed` cast; by default bcrypt (12 rounds) on `Bun.password`, from `HASH_DRIVER` and `BCRYPT_ROUNDS` like Laravel. */
+    static hashUsing(hasher: Hasher | undefined): void {
+        hashUsing(hasher)
+    }
+
+    static currentHasher(): Hasher {
+        return currentHasher()
     }
 
     /** Lets `fill` accept every attribute, until `reguard()`. */
@@ -377,6 +470,10 @@ abstract class BaseModel {
         model.setConnection(this[CONNECTION])
         model[TABLE] = this[TABLE]
 
+        if (this[CASTS] !== undefined) {
+            model.mergeCasts(this[CASTS])
+        }
+
         return model.fill(attributes)
     }
 
@@ -431,7 +528,8 @@ abstract class BaseModel {
             return false
         }
 
-        return this.getFillable().length === 0 && !key.includes('.') && !key.startsWith('_')
+        // Laravel refuses `.` keys here (qualified columns); in fluent-ts `.` is a JSON path, Laravel's `->`, which it allows.
+        return this.getFillable().length === 0 && !key.startsWith('_')
     }
 
     /** ⚠ Laravel also guards columns missing from the table (a schema query); not done here. */
@@ -442,7 +540,11 @@ abstract class BaseModel {
             return false
         }
 
-        return (guarded.length === 1 && guarded[0] === '*') || guarded.some(column => column.toLowerCase() === key.toLowerCase())
+        // A JSON path is guarded with its column: Laravel's schema check (`isGuardableColumn`) refuses `column->path` there.
+        const column = key.split('.')[0]!
+
+        return (guarded.length === 1 && guarded[0] === '*')
+            || guarded.some(each => each.toLowerCase() === key.toLowerCase() || each.toLowerCase() === column.toLowerCase())
     }
 
     totallyGuarded(): boolean {
@@ -461,12 +563,19 @@ abstract class BaseModel {
         return attributes
     }
 
-    // Attributes
+    // Attributes (Laravel's HasAttributes)
 
-    /** Laravel returns `null` for a missing attribute (or throws in strict mode). */
+    /**
+     * An attribute's value: through its `@attribute` accessor, its cast, or as a date for timestamp
+     * columns. Laravel returns `null` for a missing attribute (or throws in strict mode).
+     */
     getAttribute(key: string): unknown {
-        if (key in this.attributes) {
-            return this.attributes[key]
+        if (key === '') {
+            return null
+        }
+
+        if (key in this.attributes || key in this.getCasts() || this.hasAttributeMutator(key)) {
+            return this.getAttributeValue(key)
         }
 
         if (this.exists && !this.wasRecentlyCreated && BaseModel.preventsAccessingMissingAttributes()) {
@@ -476,18 +585,99 @@ abstract class BaseModel {
         return null
     }
 
+    getAttributeValue(key: string): unknown {
+        return this.transformModelValue(key, key in this.attributes ? this.attributes[key] : null)
+    }
+
+    /** Sets an attribute through its `@attribute` mutator or its cast; dates are stored in `dateFormat`. */
     setAttribute(key: string, value: unknown): this {
+        if (this.hasAttributeSetMutator(key)) {
+            return this.setAttributeMarkedMutatedAttributeValue(key, value)
+        }
+
+        if (value !== null && value !== undefined && this.isDateAttribute(key)) {
+            value = this.fromDateTime(value)
+        }
+
+        if (this.isEnumCastable(key)) {
+            this.attributes[key] = value === null || value === undefined ? null : enumFrom(this.getCasts()[key] as EnumLike, value)
+
+            return this
+        }
+
+        if (this.isClassCastable(key)) {
+            return this.setClassCastableAttribute(key, value)
+        }
+
+        if (value !== null && value !== undefined && this.isJsonCastable(key)) {
+            value = asJson(value, this.hasCast(key, 'json:unicode'))
+        }
+
+        if (key.includes('.')) {
+            return this.fillJsonAttribute(key, value)
+        }
+
+        if (value !== null && value !== undefined && this.isEncryptedCastable(key)) {
+            value = currentEncrypter().encryptString(toText(value))
+        }
+
+        if (value !== null && value !== undefined && this.hasCast(key, 'hashed')) {
+            value = this.castAttributeAsHashedString(value)
+        }
+
         this.attributes[key] = value
 
         return this
     }
 
+    /**
+     * Laravel's `fillJsonAttribute`: `setAttribute('options.theme.dark', true)` sets a path inside a JSON column.
+     * The path uses `.` like JS property access, where Laravel writes `options->theme->dark`.
+     */
+    fillJsonAttribute(key: string, value: unknown): this {
+        const [column, ...path] = key.split('.') as [string, ...string[]]
+        const stored = this.attributes[column]
+        const current = stored === null || stored === undefined
+            ? {}
+            : fromJson(this.isEncryptedCastable(column) ? currentEncrypter().decryptString(String(stored)) : stored)
+        const json = asJson(setPath(current, path.join('.'), value), this.hasCast(column, 'json:unicode'))
+
+        this.attributes[column] = this.isEncryptedCastable(column) ? currentEncrypter().encryptString(json) : json
+
+        if (this.isClassCastable(column)) {
+            delete this[CLASS_CAST_CACHE]?.[column]
+        }
+
+        return this
+    }
+
+    /** Laravel's `castAttributeAsHashedString`: hashes a plain value; keeps a hash made with the hasher's configuration. */
+    protected castAttributeAsHashedString(value: unknown): string {
+        const hasher = currentHasher()
+        const text = toText(value)
+
+        if (!hasher.isHashed(text)) {
+            return hasher.make(text)
+        }
+
+        if (!hasher.verifyConfiguration(text)) {
+            throw new Error("Could not verify the hashed value's configuration.")
+        }
+
+        return text
+    }
+
+    /** The raw attributes, with values changed in place on cached casts written back. */
     getAttributes(): Row {
+        this.mergeAttributesFromCachedCasts()
+
         return { ...this.attributes }
     }
 
     setRawAttributes(attributes: Row, sync = false): this {
         this.attributes = { ...attributes }
+        this[CLASS_CAST_CACHE] = {}
+        this[ATTRIBUTE_CAST_CACHE] = {}
 
         if (sync) {
             this.syncOriginal()
@@ -501,9 +691,21 @@ abstract class BaseModel {
         return Object.fromEntries(keys.flat().map(key => [key, this.getAttribute(key)]))
     }
 
+    /** The original values, cast like `getAttribute`. */
     getOriginal(): Row
     getOriginal(key: string, fallback?: unknown): unknown
     getOriginal(key?: string, fallback: unknown = null): unknown {
+        if (key === undefined) {
+            return Object.fromEntries(Object.entries(this.original).map(([name, value]) => [name, this.transformModelValue(name, value, false)]))
+        }
+
+        return key in this.original ? this.transformModelValue(key, this.original[key], false) : fallback
+    }
+
+    /** The original values as they came from the database. */
+    getRawOriginal(): Row
+    getRawOriginal(key: string, fallback?: unknown): unknown
+    getRawOriginal(key?: string, fallback: unknown = null): unknown {
         if (key === undefined) {
             return { ...this.original }
         }
@@ -511,15 +713,8 @@ abstract class BaseModel {
         return key in this.original ? this.original[key] : fallback
     }
 
-    /** ⚠ Same as `getOriginal` until casts (phase 3). */
-    getRawOriginal(): Row
-    getRawOriginal(key: string, fallback?: unknown): unknown
-    getRawOriginal(key?: string, fallback: unknown = null): unknown {
-        return key === undefined ? this.getOriginal() : this.getOriginal(key, fallback)
-    }
-
     syncOriginal(): this {
-        this.original = { ...this.attributes }
+        this.original = this.getAttributes()
 
         return this
     }
@@ -529,8 +724,10 @@ abstract class BaseModel {
     }
 
     syncOriginalAttributes(...attributes: (string | string[])[]): this {
+        const current = this.getAttributes()
+
         for (const key of attributes.flat()) {
-            this.original[key] = this.attributes[key]
+            this.original[key] = current[key]
         }
 
         return this
@@ -546,7 +743,7 @@ abstract class BaseModel {
     getDirty(): Row {
         const dirty: Row = {}
 
-        for (const [key, value] of Object.entries(this.attributes)) {
+        for (const [key, value] of Object.entries(this.getAttributes())) {
             if (!this.originalIsEquivalent(key)) {
                 dirty[key] = value
             }
@@ -576,7 +773,7 @@ abstract class BaseModel {
         return hasChanges(this.changes, attributes.flat())
     }
 
-    /** Laravel's comparison: the same value, or numbers with the same text; dates by time. */
+    /** Laravel's comparison: dates by their stored form, casts by their cast value, numbers by their text. */
     originalIsEquivalent(key: string): boolean {
         if (!(key in this.original)) {
             return false
@@ -589,8 +786,34 @@ abstract class BaseModel {
             return true
         }
 
-        if (value === null || value === undefined || original === null || original === undefined) {
+        if (value === null || value === undefined) {
             return false
+        }
+
+        if (this.isDateAttribute(key) || this.isDateCastableWithCustomFormat(key)) {
+            return original !== null && original !== undefined && this.fromDateTime(value) === this.fromDateTime(original)
+        }
+
+        if (this.hasCast(key, ['object', 'collection'])) {
+            return jsonEquals(fromJson(value), fromJson(original))
+        }
+
+        if (this.hasCast(key, ['real', 'float', 'double'])) {
+            return original !== null && original !== undefined
+                && Math.abs((this.castAttribute(key, value) as number) - (this.castAttribute(key, original) as number)) < Number.EPSILON * 4
+        }
+
+        if (this.hasCast(key, [...primitiveCastTypes])) {
+            return strictEquals(this.castAttribute(key, value), this.castAttribute(key, original))
+        }
+
+        if (this.isClassCastable(key) && [AsArrayObject, AsCollection].includes(this.casterClassOf(key) as never)) {
+            return jsonEquals(fromJson(value), fromJson(original))
+        }
+
+        if (this.isClassCastable(key) && [AsEncryptedArrayObject, AsEncryptedCollection].includes(this.casterClassOf(key) as never)) {
+            return original !== null && original !== undefined
+                && jsonEquals(fromJson(currentEncrypter().decryptString(String(value))), fromJson(currentEncrypter().decryptString(String(original))))
         }
 
         if (value instanceof Date && original instanceof Date) {
@@ -598,6 +821,317 @@ abstract class BaseModel {
         }
 
         return isNumeric(value) && isNumeric(original) && String(value) === String(original)
+    }
+
+    // Casts
+
+    /** The casts: the key's type when incrementing (like Laravel), the class's `casts`, and `mergeCasts`/`withCasts` ones. */
+    getCasts(): Record<string, CastType> {
+        const casts: Record<string, CastType> = this.getIncrementing() ? { [this.getKeyName()]: this.getKeyType() } : {}
+
+        return Object.assign(casts, this.modelClass().casts, this[CASTS])
+    }
+
+    /** Adds casts to this instance; models a builder hydrates get them too (`withCasts`). */
+    mergeCasts(casts: Record<string, CastType>): this {
+        this[CASTS] = { ...this[CASTS], ...casts }
+
+        return this
+    }
+
+    /** Whether the attribute has a cast, optionally one of `types` (`int`, `datetime`, `custom_datetime`, ...). */
+    hasCast(key: string, types?: string | string[]): boolean {
+        if (!(key in this.getCasts())) {
+            return false
+        }
+
+        return types === undefined || [types].flat().includes(this.getCastType(key))
+    }
+
+    /** Laravel's `getCastType`: `datetime:Y-m-d` is `custom_datetime`, `decimal:2` is `decimal`; class and enum casts have none. */
+    protected getCastType(key: string): string {
+        const cast = this.getCasts()[key]
+
+        if (typeof cast !== 'string') {
+            return ''
+        }
+
+        if (cast.startsWith('date:') || cast.startsWith('datetime:')) {
+            return 'custom_datetime'
+        }
+
+        if (cast.startsWith('immutable_date:') || cast.startsWith('immutable_datetime:')) {
+            return 'immutable_custom_datetime'
+        }
+
+        return cast.startsWith('decimal:') ? 'decimal' : cast.trim().toLowerCase()
+    }
+
+    /** Laravel's `castAttribute`: a raw value as the attribute's cast type. */
+    protected castAttribute(key: string, value: unknown): unknown {
+        let castType = this.getCastType(key)
+
+        if ((value === null || value === undefined) && primitiveCastTypes.has(castType)) {
+            return null
+        }
+
+        if (castType.startsWith('encrypted')) {
+            value = currentEncrypter().decryptString(String(value))
+            castType = castType === 'encrypted' ? 'string' : castType.slice('encrypted:'.length)
+        }
+
+        switch (castType) {
+            case 'int':
+            case 'integer':
+                return toInt(value)
+            case 'real':
+            case 'float':
+            case 'double':
+                return toFloat(value)
+            case 'decimal':
+                return asDecimal(value, Number((this.getCasts()[key] as string).split(':')[1]))
+            case 'string':
+                return toText(value)
+            case 'bool':
+            case 'boolean':
+                return toBool(value)
+            case 'object':
+            case 'array':
+            case 'json':
+            case 'json:unicode':
+                return fromJson(value)
+            case 'collection': {
+                const data = fromJson(value)
+
+                return Array.isArray(data) ? KArray.from(data) : new KObject((data ?? {}) as Record<string, unknown>)
+            }
+            case 'date':
+            case 'immutable_date':
+                return asDateTime(value).startOfDay()
+            case 'datetime':
+            case 'custom_datetime':
+            case 'immutable_datetime':
+            case 'immutable_custom_datetime':
+                return asDateTime(value)
+            case 'timestamp':
+                return Math.floor(asDateTime(value).epochMilliseconds / 1000)
+        }
+
+        if (this.isEnumCastable(key)) {
+            return value === null || value === undefined ? null : enumFrom(this.getCasts()[key] as EnumLike, value)
+        }
+
+        if (this.isClassCastable(key)) {
+            return this.getClassCastableAttributeValue(key, value)
+        }
+
+        return value
+    }
+
+    /** The value of `getAttribute`: through the accessor, the cast, or as a date. */
+    protected transformModelValue(key: string, value: unknown, cached = true): unknown {
+        if (this.hasAttributeGetMutator(key)) {
+            return this.mutateAttributeMarkedAttribute(key, value, cached)
+        }
+
+        if (this.hasCast(key)) {
+            if (BaseModel.preventsAccessingMissingAttributes() && !(key in this.attributes) && this.exists && !this.wasRecentlyCreated
+                && (this.isEnumCastable(key) || primitiveCastTypes.has(this.getCastType(key)))) {
+                throw new MissingAttributeException(this.constructor.name, key)
+            }
+
+            return this.castAttribute(key, value)
+        }
+
+        if (value !== null && value !== undefined && this.getDates().includes(key)) {
+            return asDateTime(value)
+        }
+
+        return value
+    }
+
+    /** The timestamp columns, which read as dates (Laravel's `getDates`). */
+    getDates(): string[] {
+        return this.usesTimestamps() ? [this.getCreatedAtColumn(), this.getUpdatedAtColumn()].filter(column => column !== null) : []
+    }
+
+    /** Whether the attribute is a timestamp column or has a `date`/`datetime` cast. */
+    isDateAttribute(key: string): boolean {
+        return this.getDates().includes(key) || this.hasCast(key, ['date', 'datetime', 'immutable_date', 'immutable_datetime'])
+    }
+
+    protected isDateCastableWithCustomFormat(key: string): boolean {
+        return this.hasCast(key, ['custom_datetime', 'immutable_custom_datetime'])
+    }
+
+    protected isJsonCastable(key: string): boolean {
+        return this.hasCast(key, ['array', 'json', 'json:unicode', 'object', 'collection', 'encrypted:array', 'encrypted:collection', 'encrypted:json', 'encrypted:object'])
+    }
+
+    protected isEncryptedCastable(key: string): boolean {
+        return this.hasCast(key, ['encrypted', 'encrypted:array', 'encrypted:collection', 'encrypted:json', 'encrypted:object'])
+    }
+
+    /** An enum cast: an object that is neither a caster nor a class (a TypeScript enum). */
+    protected isEnumCastable(key: string): boolean {
+        const cast = this.getCasts()[key]
+
+        return typeof cast === 'object' && cast !== null && !Array.isArray(cast) && typeof (cast as Partial<Caster>).set !== 'function'
+    }
+
+    protected isClassCastable(key: string): boolean {
+        const cast = this.getCasts()[key]
+
+        return typeof cast === 'function' || Array.isArray(cast) || (typeof cast === 'object' && cast !== null && typeof (cast as Partial<Caster>).set === 'function')
+    }
+
+    /** The cast's class, for class casts given as a class or `[Class, ...args]`. */
+    protected casterClassOf(key: string): unknown {
+        const cast = this.getCasts()[key]
+
+        return Array.isArray(cast) ? cast[0] : cast
+    }
+
+    /** Laravel's `resolveCasterClass`: an instance, a class (`new`), a `Castable` (`castUsing`), or `[Class, ...args]`. */
+    protected resolveCasterClass(key: string): Caster {
+        const cast = this.getCasts()[key]
+        const [target, ...args] = Array.isArray(cast) ? cast : [cast]
+
+        if (typeof target === 'function') {
+            if (typeof (target as Partial<Castable>).castUsing === 'function') {
+                const caster = (target as unknown as Castable).castUsing(args)
+
+                return typeof caster === 'function' ? new caster() : caster
+            }
+
+            return new (target as CasterClass)(...args)
+        }
+
+        return target as Caster
+    }
+
+    protected getClassCastableAttributeValue(key: string, value: unknown): unknown {
+        const cache = this[CLASS_CAST_CACHE] ??= {}
+
+        if (key in cache) {
+            return cache[key]
+        }
+
+        const caster = this.resolveCasterClass(key)
+
+        if (caster.get === undefined) {
+            return value
+        }
+
+        const result = caster.get(this, key, value, this.attributes)
+
+        if (typeof result === 'object' && result !== null && !(caster as { withoutObjectCaching?: boolean }).withoutObjectCaching) {
+            cache[key] = result
+        } else {
+            delete cache[key]
+        }
+
+        return result
+    }
+
+    protected setClassCastableAttribute(key: string, value: unknown): this {
+        const caster = this.resolveCasterClass(key)
+        const cache = this[CLASS_CAST_CACHE] ??= {}
+
+        Object.assign(this.attributes, normalizeCastResponse(key, caster.set(this, key, value, this.attributes)))
+
+        if (caster.get === undefined || typeof value !== 'object' || value === null || (caster as { withoutObjectCaching?: boolean }).withoutObjectCaching) {
+            delete cache[key]
+        } else {
+            cache[key] = value
+        }
+
+        return this
+    }
+
+    /** Writes values changed in place (cached class cast and accessor objects) back to the attributes. */
+    protected mergeAttributesFromCachedCasts(): void {
+        for (const [key, value] of Object.entries(this[CLASS_CAST_CACHE] ?? {})) {
+            const caster = this.resolveCasterClass(key)
+            Object.assign(this.attributes, normalizeCastResponse(key, caster.set(this, key, value, this.attributes)))
+        }
+
+        for (const [key, value] of Object.entries(this[ATTRIBUTE_CAST_CACHE] ?? {})) {
+            const attribute = this.attributeFor(key)
+
+            if (attribute?.set === undefined) {
+                continue
+            }
+
+            Object.assign(this.attributes, normalizeCastResponse(key, attribute.set(value as never, this.attributes)))
+        }
+    }
+
+    // Accessors and mutators (`@attribute` methods)
+
+    /** The `Attribute` of the attribute's `@attribute` method (`first_name` → `firstName()`), if any. */
+    protected attributeFor(key: string): Attribute<unknown, unknown> | undefined {
+        return attributeMethodsOf(Object.getPrototypeOf(this)).get(key)?.call(this)
+    }
+
+    hasAttributeMutator(key: string): boolean {
+        return this.attributeFor(key) !== undefined
+    }
+
+    hasAttributeGetMutator(key: string): boolean {
+        return this.attributeFor(key)?.get !== undefined
+    }
+
+    hasAttributeSetMutator(key: string): boolean {
+        return this.attributeFor(key)?.set !== undefined
+    }
+
+    /** Laravel's `hasAnyGetMutator`. */
+    hasAnyGetMutator(key: string): boolean {
+        return this.hasAttributeGetMutator(key)
+    }
+
+    /** The attributes with an accessor (`get`), Laravel's `getMutatedAttributes`. */
+    getMutatedAttributes(): string[] {
+        return [...attributeMethodsOf(Object.getPrototypeOf(this)).entries()]
+            .filter(([, method]) => method.call(this).get !== undefined)
+            .map(([key]) => key)
+    }
+
+    protected mutateAttributeMarkedAttribute(key: string, value: unknown, cached = true): unknown {
+        const cache = this[ATTRIBUTE_CAST_CACHE] ??= {}
+
+        if (cached && key in cache) {
+            return cache[key]
+        }
+
+        const attribute = this.attributeFor(key)!
+        const result = attribute.get!(value, this.attributes)
+
+        if (cached) {
+            if (attribute.withCaching || (typeof result === 'object' && result !== null && attribute.withObjectCaching)) {
+                cache[key] = result
+            } else {
+                delete cache[key]
+            }
+        }
+
+        return result
+    }
+
+    protected setAttributeMarkedMutatedAttributeValue(key: string, value: unknown): this {
+        const attribute = this.attributeFor(key)!
+        const cache = this[ATTRIBUTE_CAST_CACHE] ??= {}
+
+        Object.assign(this.attributes, normalizeCastResponse(key, attribute.set!(value as never, this.attributes)))
+
+        if (attribute.withCaching || (typeof value === 'object' && value !== null && attribute.withObjectCaching)) {
+            cache[key] = value
+        } else {
+            delete cache[key]
+        }
+
+        return this
     }
 
     // Saving
@@ -712,19 +1246,24 @@ abstract class BaseModel {
         return this.modelClass().dateFormat ?? this.getConnection().getQueryGrammar().getDateFormat()
     }
 
-    freshTimestamp(): Date {
-        return new Date()
+    /** Now, as a `ZonedDateTime` in the app time zone (Laravel's `Date::now()`). */
+    freshTimestamp(): Temporal.ZonedDateTime {
+        return temporal.Now.zonedDateTimeISO(getTimezone())
     }
 
     freshTimestampString(): string {
         return this.fromDateTime(this.freshTimestamp())
     }
 
-    /** A date as the database stores it, in `dateFormat` (UTC). Other values are returned as they are. */
-    fromDateTime(value: Date): string
-    fromDateTime<V>(value: V): V | string
+    /** Laravel's `fromDateTime`: a date value (Temporal, `Date`, timestamp, date string) as the database stores it, in `dateFormat`. Empty values are returned as they are. */
+    fromDateTime(value: unknown): string
     fromDateTime(value: unknown): unknown {
-        return value instanceof Date ? formatDate(value, this.getDateFormat()) : value
+        return value === null || value === undefined || value === '' ? value : formatDate(asDateTime(value), this.getDateFormat())
+    }
+
+    /** Laravel's `asDateTime`: any date value as a `ZonedDateTime`. */
+    asDateTime(value: unknown): Temporal.ZonedDateTime {
+        return asDateTime(value)
     }
 
     setCreatedAt(value: unknown): this {
@@ -795,7 +1334,7 @@ abstract class BaseModel {
     replicate(except: string[] = []): this {
         const skip = [this.getKeyName(), this.getCreatedAtColumn(), this.getUpdatedAtColumn(), ...except]
         const model = this.newInstance()
-        model.setRawAttributes(Object.fromEntries(Object.entries(this.attributes).filter(([key]) => !skip.includes(key))))
+        model.setRawAttributes(Object.fromEntries(Object.entries(this.getAttributes()).filter(([key]) => !skip.includes(key))))
 
         return model
     }
@@ -812,11 +1351,164 @@ abstract class BaseModel {
         return !this.is(model)
     }
 
-    /** ⚠ The attributes as they are; `hidden`, casts and appends come in phase 3. */
-    toArray(): Row {
-        return this.getAttributes()
+    // Serialization (Laravel's HidesAttributes and attributesToArray)
+
+    getHidden(): string[] {
+        return this[HIDDEN] ?? this.modelClass().hidden
     }
 
+    setHidden(hidden: string[]): this {
+        this[HIDDEN] = [...hidden]
+
+        return this
+    }
+
+    mergeHidden(hidden: string[]): this {
+        return this.setHidden([...new Set([...this.getHidden(), ...hidden])])
+    }
+
+    getVisible(): string[] {
+        return this[VISIBLE] ?? this.modelClass().visible
+    }
+
+    setVisible(visible: string[]): this {
+        this[VISIBLE] = [...visible]
+
+        return this
+    }
+
+    mergeVisible(visible: string[]): this {
+        return this.setVisible([...new Set([...this.getVisible(), ...visible])])
+    }
+
+    /** Shows hidden attributes on this instance (and adds them to `visible` when it is in use). */
+    makeVisible(...attributes: (string | string[])[]): this {
+        const keys = attributes.flat()
+        this.setHidden(this.getHidden().filter(key => !keys.includes(key)))
+
+        if (this.getVisible().length > 0) {
+            this.mergeVisible(keys)
+        }
+
+        return this
+    }
+
+    makeVisibleIf(condition: boolean | ((model: this) => boolean), ...attributes: (string | string[])[]): this {
+        return (typeof condition === 'function' ? condition(this) : condition) ? this.makeVisible(...attributes) : this
+    }
+
+    /** Hides attributes on this instance. */
+    makeHidden(...attributes: (string | string[])[]): this {
+        return this.mergeHidden(attributes.flat())
+    }
+
+    makeHiddenIf(condition: boolean | ((model: this) => boolean), ...attributes: (string | string[])[]): this {
+        return (typeof condition === 'function' ? condition(this) : condition) ? this.makeHidden(...attributes) : this
+    }
+
+    getAppends(): string[] {
+        return this[APPENDS] ?? this.modelClass().appends
+    }
+
+    setAppends(appends: string[]): this {
+        this[APPENDS] = [...appends]
+
+        return this
+    }
+
+    /** Adds accessors to `toArray` and `toJSON` on this instance. */
+    append(...attributes: (string | string[])[]): this {
+        return this.setAppends([...new Set([...this.getAppends(), ...attributes.flat()])])
+    }
+
+    hasAppended(attribute: string): boolean {
+        return this.getAppends().includes(attribute)
+    }
+
+    withoutAppends(): this {
+        return this.setAppends([])
+    }
+
+    /**
+     * Laravel's `serializeDate`: how dates appear in `toArray` and JSON, ISO 8601 in UTC with
+     * microseconds (`2026-12-20T14:18:26.000000Z`). Override it to change the format.
+     */
+    protected serializeDate(date: Temporal.ZonedDateTime): string {
+        return serializeDate(date)
+    }
+
+    /** Laravel's `attributesToArray`: visible attributes with dates serialized, accessors, casts, then appends. */
+    attributesToArray(): Row {
+        const attributes = this.getArrayableItems(this.getAttributes())
+
+        for (const key of this.getDates()) {
+            if (attributes[key] !== null && attributes[key] !== undefined) {
+                attributes[key] = this.serializeDate(asDateTime(attributes[key]))
+            }
+        }
+
+        const mutated = this.getMutatedAttributes()
+
+        for (const key of mutated) {
+            if (key in attributes) {
+                attributes[key] = this.mutateAttributeForArray(key, attributes[key])
+            }
+        }
+
+        for (const [key, cast] of Object.entries(this.getCasts())) {
+            if (!(key in attributes) || mutated.includes(key)) {
+                continue
+            }
+
+            const castType = this.getCastType(key)
+            let value = this.castAttribute(key, attributes[key])
+
+            if (value !== null && value !== undefined) {
+                if (castType === 'custom_datetime' || castType === 'immutable_custom_datetime') {
+                    value = formatDate(value as Temporal.ZonedDateTime, (cast as string).slice((cast as string).indexOf(':') + 1))
+                } else if (['date', 'datetime', 'immutable_date', 'immutable_datetime'].includes(castType) || (this.isClassCastable(key) && isDateValue(value))) {
+                    value = this.serializeDate(asDateTime(value))
+                } else if (this.isClassCastable(key)) {
+                    const caster = this.resolveCasterClass(key) as Partial<SerializesCastableAttributes>
+                    value = typeof caster.serialize === 'function' ? caster.serialize(this, key, value, this.attributes) : value
+                }
+            }
+
+            attributes[key] = toArrayable(value)
+        }
+
+        for (const key of Object.keys(this.getArrayableItems(Object.fromEntries(this.getAppends().map(key => [key, key]))))) {
+            attributes[key] = this.mutateAttributeForArray(key, null)
+        }
+
+        return attributes
+    }
+
+    /** Laravel's `getArrayableItems`: only `visible` keys when set, never `hidden` ones. */
+    protected getArrayableItems(values: Row): Row {
+        const visible = this.getVisible()
+        const hidden = this.getHidden()
+
+        return Object.fromEntries(Object.entries(values).filter(([key]) => (visible.length === 0 || visible.includes(key)) && !hidden.includes(key)))
+    }
+
+    /** An accessor's (or class cast's) value as `toArray` writes it. */
+    protected mutateAttributeForArray(key: string, value: unknown): unknown {
+        if (this.isClassCastable(key)) {
+            value = this.getClassCastableAttributeValue(key, value)
+        } else if (this.hasAttributeGetMutator(key)) {
+            value = this.mutateAttributeMarkedAttribute(key, value)
+        }
+
+        return isDateValue(value) ? this.serializeDate(asDateTime(value)) : toArrayable(value)
+    }
+
+    /** The visible attributes, with casts, accessors and dates as JSON writes them (relations come in phase 5). */
+    toArray(): Row {
+        return this.attributesToArray()
+    }
+
+    /** Called by `JSON.stringify`. */
     toJSON(): Row {
         return this.toArray()
     }
@@ -897,6 +1589,42 @@ abstract class BaseModel {
 
         return affected
     }
+}
+
+const attributeMethodCache = new WeakMap<object, Map<string, () => Attribute<unknown, unknown>>>()
+
+/**
+ * The `@attribute` methods of a model prototype by attribute name, read from the prototype chain
+ * (never through the Proxy, where a missing name is read as an attribute). A subclass method without
+ * the decorator hides the parent's accessor of the same name.
+ */
+function attributeMethodsOf(prototype: object): Map<string, () => Attribute<unknown, unknown>> {
+    let methods = attributeMethodCache.get(prototype)
+
+    if (methods === undefined) {
+        methods = new Map()
+        const seen = new Set<string>()
+
+        for (let proto = prototype; proto !== BaseModel.prototype && proto !== null; proto = Object.getPrototypeOf(proto)) {
+            for (const name of Object.getOwnPropertyNames(proto)) {
+                if (seen.has(name)) {
+                    continue
+                }
+
+                seen.add(name)
+                const method = Object.getOwnPropertyDescriptor(proto, name)?.value
+                const key = attributeNameOf(method)
+
+                if (key !== undefined && !methods.has(key)) {
+                    methods.set(key, method)
+                }
+            }
+        }
+
+        attributeMethodCache.set(prototype, methods)
+    }
+
+    return methods
 }
 
 function query<T extends Model>(model: ModelStatic<T>): Builder<T> {

@@ -127,14 +127,14 @@ for (const [name, url] of databases) {
         })
 
         test('JSON columns', async () => {
-            expect(await t().where('meta->lang', 'en').value('name')).toBe('budi')
+            expect(await t().where('meta.lang', 'en').value('name')).toBe('budi')
 
             if (name === 'sqlite') {
                 return
             }
 
-            expect(await t().whereJsonContains('meta->tags', 'php').value('name')).toBe('Ana')
-            expect(await t().whereJsonLength('meta->tags', 0).value('name')).toBe('Cici')
+            expect(await t().whereJsonContains('meta.tags', 'php').value('name')).toBe('Ana')
+            expect(await t().whereJsonLength('meta.tags', 0).value('name')).toBe('Cici')
         })
 
         test('joins, group by and having', async () => {

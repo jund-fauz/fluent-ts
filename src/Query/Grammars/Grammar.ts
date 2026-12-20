@@ -2,6 +2,7 @@ import type { Row } from "../../Database/Driver.ts"
 import { Expression } from "../../Database/Expression.ts"
 import { JoinClause, type AnyBuilder as Builder, type Column, type DateWhereType, type Having, type Order, type Where } from "../Builder.ts"
 import { supports, type Dialect, type Feature } from "../Dialect.ts"
+import { JSON_PATH, resolveColumn } from "./scope.ts"
 
 type WhereOf<T extends Where['type']> = Extract<Where, { type: T }>
 
@@ -135,8 +136,8 @@ export abstract class Grammar {
             case 'NotExists': return `not exists (${where.query.toSql()})`
             case 'Raw': return where.sql
             case 'Like': return this.whereLike(where)
-            case 'JsonContains': return `${where.not ? 'not ' : ''}${this.compileJsonContains(where.column, this.parameter(where.value))}`
-            case 'JsonLength': return this.compileJsonLength(where.column, where.operator, this.parameter(where.value))
+            case 'JsonContains': return `${where.not ? 'not ' : ''}${this.compileJsonContains(resolveColumn(where.column), this.parameter(where.value))}`
+            case 'JsonLength': return this.compileJsonLength(resolveColumn(where.column), where.operator, this.parameter(where.value))
             case 'Fulltext': return this.whereFullText(where)
             default: return this.dateBasedWhere(where.type, where)
         }
@@ -342,8 +343,19 @@ export abstract class Grammar {
 
     protected compileUpdateColumns(values: Row): string {
         return Object.entries(values)
-            .map(([column, value]) => `${this.wrap(column.split('.').pop()!)} = ${this.parameter(value)}`)
+            .map(([column, value]) => `${this.wrap(this.updateColumn(column))} = ${this.parameter(value)}`)
             .join(', ')
+    }
+
+    /** A column to update, without its table unless `qualified`; a JSON path (`meta.lang`) is not supported yet. */
+    protected updateColumn(column: string, qualified = false): string {
+        const resolved = resolveColumn(column)
+
+        if (resolved.includes(JSON_PATH)) {
+            throw new Error(`Updating a JSON path [${column}] is not supported yet; update the whole column.`)
+        }
+
+        return qualified ? resolved : resolved.split('.').pop()!
     }
 
     /** Laravel's order for SQLite/PostgreSQL: the new values, then the query's bindings. */
@@ -420,11 +432,21 @@ export abstract class Grammar {
         return columns.map(column => this.wrap(column)).join(', ')
     }
 
+    /** A table name: `schema.table` and `table as alias`, never a JSON path. */
     wrapTable(table: Column): string {
-        return this.wrap(table)
+        if (table instanceof Expression) {
+            return String(table.getValue())
+        }
+
+        const alias = table.split(/\s+as\s+/i)
+
+        return alias.length === 2 ? `${this.wrapSegments(alias[0]!)} as ${this.wrapValue(alias[1]!)}` : this.wrapSegments(table)
     }
 
-    /** Wraps `table.column`, `column as alias` and JSON paths (`meta->lang`); `*` and expressions stay as they are. */
+    /**
+     * Wraps `table.column`, `column as alias` and JSON paths (`meta.lang`, decision 0019: `.` where Laravel
+     * writes `->`); `*` and expressions stay as they are.
+     */
     wrap(value: Column): string {
         if (value instanceof Expression) {
             return String(value.getValue())
@@ -436,11 +458,9 @@ export abstract class Grammar {
             return `${this.wrap(alias[0]!)} as ${this.wrapValue(alias[1]!)}`
         }
 
-        if (value.includes('->')) {
-            return this.wrapJsonSelector(value)
-        }
+        const column = resolveColumn(value)
 
-        return this.wrapSegments(value)
+        return column.includes(JSON_PATH) ? this.wrapJsonSelector(column) : this.wrapSegments(column)
     }
 
     protected wrapSegments(value: string): string {
@@ -458,9 +478,9 @@ export abstract class Grammar {
         return `json_extract(${field}${path})`
     }
 
-    /** `meta->a->b` becomes the wrapped field and `, '$."a"."b"'`. */
+    /** `meta.a.b` (resolved) becomes the wrapped field and `, '$."a"."b"'`. */
     protected wrapJsonFieldAndPath(column: string): [string, string] {
-        const [field, ...segments] = column.split('->')
+        const [field, ...segments] = column.split(JSON_PATH)
         const path = segments.length === 0 ? '' : `, ${this.wrapJsonPath(segments)}`
 
         return [this.wrapSegments(field!), path]

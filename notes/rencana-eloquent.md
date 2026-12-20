@@ -1,7 +1,7 @@
 # Rencana: perilaku Eloquent (Laravel) di fluent-ts
 
 - Dibuat: 2026-12-20
-- Status: Fase 0, 1, dan 2 selesai (2026-12-20); fase 3 berikutnya
+- Status: Fase 0 sampai 3 selesai (2026-12-20); fase 4 berikutnya
 
 Target: pemakai Eloquent bisa menulis kode fluent-ts dengan nama method, argumen, dan hasil yang sama. Patokannya dokumentasi Laravel (Query Builder, Eloquent, Relationships, Collections, Mutators & Casting, Serialization, Migrations, Seeding/Factories).
 
@@ -60,10 +60,12 @@ Selesai 2026-12-20, lihat [0010](decisions/0010-model-inti-fase-2.md). Builder m
 
 ## Fase 3: Atribut, cast, serialisasi
 
-- [ ] `casts`: `int`, `float`, `decimal:<n>`, `bool`, `string`, `array`/`json`/`object`, `collection`, `date`/`datetime`/`immutable_datetime` (dengan format), `timestamp`, `encrypted`, enum, dan class cast buatan sendiri (`CastsAttributes`: `get`/`set`).
-  - **❓ keputusan:** library tanggal (Laravel pakai Carbon). Pilihan: `Date` bawaan, `Temporal` (kalau sudah stabil di runtime), atau library seperti `dayjs`.
-- [ ] Accessor dan mutator (padanan `Attribute::make(get, set)`). **⚠ beda dari PHP:** dideklarasikan sebagai method atau objek statis, bukan nama method ajaib `getFooAttribute`.
-- [ ] Serialisasi: `toArray`, `toJSON` (dipanggil otomatis oleh `JSON.stringify`), `hidden`, `visible`, `appends`, `makeHidden`/`makeVisible`, `setHidden`, format tanggal di JSON.
+- [x] `casts`: `int`, `float`, `decimal:<n>`, `bool`, `string`, `array`/`json`/`object`, `collection`, `date`/`datetime`/`immutable_datetime` (dengan format), `timestamp`, `encrypted`, enum, dan class cast buatan sendiri (`CastsAttributes`: `get`/`set`).
+  - Keputusan library tanggal: **Temporal**, dengan `temporal-polyfill` sebagai cadangan ([0015](decisions/0015-tanggal-pakai-temporal.md)).
+- [x] Accessor dan mutator (padanan `Attribute::make(get, set)`). **⚠ beda dari PHP:** method ditandai decorator `@attribute`, karena JS tidak bisa membaca return type.
+- [x] Serialisasi: `toArray`, `toJSON` (dipanggil otomatis oleh `JSON.stringify`), `hidden`, `visible`, `appends`, `makeHidden`/`makeVisible`, `setHidden`, format tanggal di JSON.
+
+Selesai 2026-12-20, lihat [0017](decisions/0017-cast-accessor-serialisasi-fase-3.md). Perilaku dicocokkan dengan Eloquent 12.77.0 ([0018](decisions/0018-uji-banding-laravel-asli.md)). Cast `hashed`, isi path JSON (`options->enabled`), dan zona waktu aplikasi (`APP_TIMEZONE`) menyusul di hari yang sama.
 
 ## Fase 4: Collection
 

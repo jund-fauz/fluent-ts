@@ -38,6 +38,7 @@ const page = await User.where("name", "like", "J%").paginate(15)
 - [Koneksi](#koneksi)
 - [Query builder](#query-builder)
 - [Model](#model)
+- [Cast, accessor, dan serialisasi](#cast-accessor-dan-serialisasi)
 - [Koleksi: KArray dan KObject](#koleksi-karray-dan-kobject)
 - [Transaksi](#transaksi)
 - [CLI](#cli)
@@ -51,7 +52,7 @@ const page = await User.where("name", "like", "J%").paginate(15)
 |---|---|
 | Query builder (select, where, join, union, agregat, chunk/lazy, insert, upsert, update, delete, lock, paginasi) | Selesai |
 | Inti model (find, save, create, update, delete, mass assignment, timestamps, pelacakan perubahan) | Selesai |
-| Cast, accessor dan mutator, serialisasi (`hidden`, `appends`) | Belum |
+| Cast, accessor dan mutator, serialisasi (`hidden`, `appends`) | Selesai |
 | Relasi dan eager loading | Belum |
 | Scope, soft delete, event dan observer | Belum |
 | Schema builder, migrasi, seeder dan factory | Belum |
@@ -61,11 +62,13 @@ desain ada di [notes/decisions](notes/decisions).
 
 ## Kebutuhan
 
-- **Runtime:** Bun 1.4 atau lebih baru. Inti library berbicara dengan database lewat interface `Driver`,
+- **Runtime:** Bun 1.4 atau lebih baru, dengan dukungan first-class: semua fitur dibuat dan dites di Bun lebih dulu. Inti library berbicara dengan database lewat interface `Driver`,
   jadi runtime lain bisa ditambahkan nanti; saat ini baru ada `BunDriver` (di atas `Bun.sql`).
 - **Database:** SQLite, MariaDB, dan PostgreSQL. MySQL tersambung lewat driver dan grammar MariaDB,
   dengan pengecualian di bagian yang berbeda, tapi **belum didukung resmi**: belum dites ke server asli.
-- **TypeScript** 7 (peer dependency).
+- **TypeScript** 7 (peer dependency), untuk type `Temporal` dan decorator standar (`@attribute`).
+- **Tanggal:** `Temporal` dari runtime (Bun, Node 26+); kalau tidak ada, `temporal-polyfill` yang ikut terpasang.
+  Di Node, `@attribute` perlu dikompilasi dengan `tsc`: type stripping Node tidak menjalankan decorator.
 
 ## Koneksi
 
@@ -195,6 +198,60 @@ ketat dengan `Model.shouldBeStrict()`.
 **Mass assignment** mengikuti Laravel: tanpa `fillable`, semua atribut dijaga dan `fill`/`create`
 melempar `MassAssignmentException`.
 
+## Cast, accessor, dan serialisasi
+
+```ts
+import { Attribute, AsCollection, attribute, Model } from "fluent-ts"
+
+enum Status { Draft = "draft", Live = "live" }
+
+class Post extends Model {
+    static override casts = {
+        published_at: "datetime",       // Temporal ZonedDateTime
+        price: "decimal:2",             // "19.50"
+        is_featured: "bool",
+        options: "array",
+        tags: AsCollection,             // KArray, perubahan di tempat ikut tersimpan
+        secret: "encrypted",            // payload Laravel, kunci dari APP_KEY
+        status: Status,                 // enum TypeScript
+    }
+    static override hidden = ["secret"]
+    static override appends = ["excerpt"]
+
+    declare title: string
+    declare excerpt: string
+    declare published_at: Temporal.ZonedDateTime | null
+
+    // Padanan `protected function title(): Attribute` di Laravel: untuk kolom `title`
+    @attribute("title") protected titleAttribute() {
+        return Attribute.make({ get: value => value.trim(), set: value => value.trim() })
+    }
+
+    // `excerpt`: nama method dalam snake_case
+    @attribute protected excerpt() {
+        return Attribute.get((_value, attributes) => String(attributes.body).slice(0, 100))
+    }
+}
+
+JSON.stringify(post) // cast, accessor, appends; tanpa `secret`; tanggal "2026-12-20T14:18:26.000000Z"
+await Post.withCasts({ price: "float" }).get()
+```
+
+Semua cast bawaan Laravel tersedia: `int`, `float`, `decimal:<n>`, `string`, `bool`,
+`array`/`json`/`object`, `collection`, `date`, `datetime`, `immutable_datetime`, `datetime:<format>`,
+`timestamp`, `hashed`, `json:unicode`, `encrypted` dan `encrypted:array|collection|json|object`, enum, dan class cast
+(`CastsAttributes`, `CastsInboundAttributes`, `Castable`, `[Class, ...args]`, `AsCollection`,
+`AsArrayObject`, `AsEncryptedCollection`, `AsEncryptedArrayObject`). Perilakunya sama dengan Eloquent 12:
+tesnya membandingkan 139 kasus dengan keluaran Eloquent asli.
+
+Tanggal berupa `ZonedDateTime` dari [Temporal](https://tc39.es/proposal-temporal/docs/) (padanan Carbon),
+dalam zona waktu aplikasi (`APP_TIMEZONE` atau `setTimezone()`, default UTC, padanan `app.timezone`); `created_at` dan `updated_at` juga dibaca sebagai tanggal. Di runtime tanpa `Temporal`,
+fluent-ts memakai `temporal-polyfill` tanpa memasangnya ke global; pakai `temporal` yang diekspor untuk
+cek `instanceof`. Atribut tersembunyi dan terlihat bisa diubah per model: `makeVisible`, `makeHidden`,
+`setHidden`, `setVisible`, `append`, `setAppends`. Path di dalam kolom JSON diisi seperti Laravel:
+`post["options.theme"] = "dark"` atau `fill({ "options.theme": "dark" })` (`.` sebagai ganti `->` Laravel). Cast `hashed` memakai bcrypt
+(atau argon, `HASH_DRIVER`) lewat `Bun.password`, dengan format PHP.
+
 ## Koleksi: KArray dan KObject
 
 Di tempat Laravel mengembalikan `Collection`, fluent-ts mengembalikan `KArray` dari
@@ -283,6 +340,11 @@ hal yang tidak bisa sama:
 - `lazy`, `lazyById`, dan `cursor` berupa async generator (`for await`); `cursor` memuat semua baris.
 - `unguarded(fn)` dan `withoutTimestamps(fn)` hanya berlaku di dalam `fn`, juga kalau `fn` async.
 - `dd()` mengakhiri proses.
+- Accessor dan mutator berupa method `@attribute`: JavaScript tidak bisa melihat return type `Attribute`
+  yang dicari Laravel. Untuk kolom satu kata, sebut nama atributnya: `@attribute("title") titleAttribute()`.
+- Path JSON memakai `.` (`options.theme`), bukan `->` seperti Laravel, di model maupun query. Di query, segmen depan yang berupa nama tabel atau alias di query itu dianggap kualifikasi (`users.options.theme`); kalau bukan, segmen pertama adalah kolom. Update ke path JSON (`json_set`) belum didukung.
+- Tanggal berupa `ZonedDateTime` Temporal, bukan Carbon; `app.timezone` diatur lewat `APP_TIMEZONE` atau `setTimezone()`.
+- Cast enum yang menerima nilai di luar enum melempar `RangeError` (PHP: `ValueError`).
 
 Setiap perbedaan dicatat di [notes/decisions](notes/decisions) beserta alasannya.
 
