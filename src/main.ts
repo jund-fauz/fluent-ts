@@ -5,7 +5,7 @@ export { Expression } from "./Database/Expression.ts"
 export { QueryException, UniqueConstraintViolationException } from "./Database/QueryException.ts"
 export { Builder, type ModelWhereArgs, type QualifiedColumn, type WhereArgs } from "./Eloquent/Builder.ts"
 export { MassAssignmentException, MissingAttributeException, ModelNotFoundException } from "./Eloquent/Exceptions.ts"
-export { Model, type Attributes, type ModelStatic } from "./Eloquent/Model.ts"
+export { Model, type Attributes, type ForwardedStatics, type ModelStatic } from "./Eloquent/Model.ts"
 export {
     Builder as QueryBuilder, JoinClause, operators, type AnyBuilder, type OperatorArgs, type QueryWhereArgs, type WhereValue,
     type Aggregate, type BindingType, type Bool, type Column, type FulltextOptions, type Having, type Operator, type Order,

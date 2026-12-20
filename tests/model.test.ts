@@ -107,6 +107,15 @@ describe('model builder', () => {
         expect(new ModelNotFoundException().setModel('User').message).toBe('No query results for model [User].')
     })
 
+    test('every builder method is a static of the model', () => {
+        expect(Post.whereNotNull('title').havingBetween('id', [1, 2]).toSql()).toBe('select * from "posts" where "title" is not null having "id" between ? and ?')
+        expect(Post.toBase()).not.toBeInstanceOf(Builder)
+        expect(Post.whereKey(1).getModel()).toBeInstanceOf(Post)
+        // Names the model has itself are not forwarded (Laravel calls the instance method).
+        expect(Object.hasOwn(Model, 'delete')).toBe(false)
+        expect(Object.hasOwn(Model, 'getTable')).toBe(true)
+    })
+
     test('Model.on uses that connection', () => {
         const other = DB.addConnection(fakeDriver('mariadb'), 'model-offline-2')
 
