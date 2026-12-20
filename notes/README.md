@@ -1,0 +1,39 @@
+# Catatan fluent-ts
+
+Semua keputusan, catatan kerja, dan temuan untuk library ini disimpan di folder ini. fluent-ts adalah library (query builder dan model ala Laravel untuk TypeScript), jadi yang paling penting dicatat adalah hal yang dilihat **pemakai library**: API publik, dialect database yang didukung, runtime yang didukung, dan perilaku yang bisa berubah antar versi.
+
+## Struktur
+
+| Folder | Isi | Nama file |
+| --- | --- | --- |
+| `decisions/` | Keputusan desain: konteks, keputusan, alternatif yang ditolak, konsekuensi, dan dampaknya ke API publik/SemVer. Isinya tidak diedit ulang. Kalau keputusan berubah, buat file baru yang menggantikan yang lama, lalu ubah status yang lama jadi "Digantikan oleh NNNN". | `NNNN-judul-singkat.md` |
+| `journal/` | Catatan kerja per hari: apa yang dikerjakan, hasil tes, masalah yang ditemui, dan langkah berikutnya. | `YYYY-MM-DD.md` |
+
+Jebakan yang sudah pernah ditemui (bun, Windows, shell, driver database) dicatat di [`gotchas.md`](gotchas.md). Baca file itu sebelum mulai kerja, dan tambahkan jebakan baru di sana.
+
+### Aturan khusus library
+
+- Setiap keputusan wajib punya bagian **Dampak ke API publik**: apa yang berubah untuk pemakai, dan bump SemVer yang dibutuhkan (major/minor/patch, selama `0.x` perubahan yang merusak naik minor).
+- Batas dukungan (dialect, runtime, versi server) ditulis eksplisit di keputusan, termasuk yang **belum** didukung, supaya tidak dianggap janji.
+- Perilaku yang berbeda antar dialect dicatat di keputusan yang relevan dan di daftar fitur `src/Query/Dialect.ts`, tidak hanya di salah satunya.
+
+## Daftar keputusan
+
+| No | Judul | Status |
+| --- | --- | --- |
+| [0001](decisions/0001-api-statis-tanpa-proxy.md) | `User.where()` dan `User.query()` lewat method static, tanpa Proxy | Diterima, sebagian digantikan 0007 |
+| [0002](decisions/0002-dialect-yang-didukung.md) | Dialect: SQLite, MariaDB, PostgreSQL; MySQL lewat driver MariaDB | Diterima, sebagian digantikan 0007 |
+| [0003](decisions/0003-bun-dulu-lewat-connection.md) | Bun dulu (`Bun.sql`), runtime lain lewat interface `Connection` | Diterima, sebagian digantikan 0006 |
+| [0004](decisions/0004-nama-tabel-pluralize.md) | Nama tabel otomatis lewat `@boringnode/pluralize` 0.1.* | Diterima, sebagian digantikan 0007 |
+| [0005](decisions/0005-tes-ke-database-asli.md) | Tes wajib ke server MariaDB dan PostgreSQL asli | Diterima |
+| [0006](decisions/0006-fondasi-fase-0.md) | Fondasi fase 0: dua builder, grammar per dialect, Driver dan Connection, `DB` | Diterima |
+| [0007](decisions/0007-default-ikuti-laravel.md) | Perilaku default mengikuti Laravel | Diterima |
+| [0008](decisions/0008-atribut-model-lewat-proxy.md) | Atribut model lewat Proxy per instance | Diterima |
+
+## Rencana
+
+- [Perilaku Eloquent (Laravel)](rencana-eloquent.md): langkah migrasi kode supaya perilaku fluent-ts sama dengan Eloquent, per fase.
+
+## Jurnal
+
+- [2026-12-20](journal/2026-12-20.md): Builder, `make:model`, koneksi `Bun.sql`, tes ke Neon dan Layerbase, fase 0 rencana Eloquent.

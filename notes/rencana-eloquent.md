@@ -1,0 +1,119 @@
+# Rencana: perilaku Eloquent (Laravel) di fluent-ts
+
+- Dibuat: 2026-12-20
+- Status: Fase 0 selesai (2026-12-20), fase 1 berikutnya
+
+Target: pemakai Eloquent bisa menulis kode fluent-ts dengan nama method, argumen, dan hasil yang sama. Patokannya dokumentasi Laravel (Query Builder, Eloquent, Relationships, Collections, Mutators & Casting, Serialization, Migrations, Seeding/Factories).
+
+"100% sama" tidak mungkin di beberapa titik karena JavaScript tidak punya `__get`/`__call` yang sinkron dan bertipe. Titik itu ditandai **⚠ beda dari PHP**, beserta padanan yang diusulkan. Titik yang butuh keputusan pengguna ditandai **❓ keputusan**; masing-masing jadi file di `decisions/` sebelum dikerjakan.
+
+Setiap fase selesai dengan: tes `bun test` di SQLite, MariaDB, PostgreSQL (dan MySQL kalau sudah ada host), `tsc` bersih, entri jurnal, dan rilis minor.
+
+## Fase 0: Ubah fondasi kode yang ada
+
+Selesai 2026-12-20, lihat [0006](decisions/0006-fondasi-fase-0.md), [0007](decisions/0007-default-ikuti-laravel.md), [0008](decisions/0008-atribut-model-lewat-proxy.md). Keputusan ❓ di fase ini: atribut lewat Proxy (a), dan semua default mengikuti Laravel (termasuk snake_case).
+
+- [x] **Pisah dua builder seperti Laravel.** `Query\Builder` (tingkat tabel, mengembalikan baris polos, dipakai `DB.table('users')`) dan `Eloquent\Builder` (membungkus `Query\Builder`, mengembalikan model, menangani scope, eager loading). `Builder` sekarang jadi yang kedua.
+- [x] **Compiler per dialect (`Grammar`).** Pindahkan pembuatan SQL dari `Builder.toSQL()` ke class `Grammar` per dialect (`SQLiteGrammar`, `MariaDbGrammar`, `PostgresGrammar`; MySQL memakai `MariaDbGrammar` + pengecualian `Feature`, lihat [0002](decisions/0002-dialect-yang-didukung.md)).
+- [x] **Perluas `Connection`:** `select`, `insert` (mengembalikan id/baris), `update`/`delete` (jumlah baris), `statement`, `transaction(fn)`, `beginTransaction`/`commit`/`rollBack`, `listen` (log query). Ini mengubah interface: catat di keputusan, minor selama `0.x`.
+- [x] **`DB` facade dan beberapa koneksi:** `DB.connection('pgsql')`, konfigurasi bernama, `Model.connection = 'pgsql'` sebagai nama, `DB.table()`, `DB.raw()`, `DB.transaction()`, `DB.listen()`.
+- [x] **Penyimpanan atribut model.** Sekarang baris disalin dengan `Object.assign`. Eloquent butuh `attributes`, `original`, dan `changes` terpisah untuk dirty tracking, cast, dan accessor. **❓ keputusan:** cara `user.name` tetap bisa dipakai:
+  - (a) `Proxy` per instance yang membaca/menulis ke `attributes` (paling mirip Eloquent, sedikit lebih lambat),
+  - (b) getter/setter di prototype dibuat dari daftar kolom (butuh kolom dideklarasikan saat runtime, bukan cuma `declare`),
+  - rekomendasi: (a).
+- [x] **Konvensi nama ❓ keputusan:** kolom di TS tetap snake_case seperti Laravel (`user.created_at`), atau camelCase dengan konversi otomatis? Rekomendasi: snake_case, karena itu perilaku Eloquent.
+
+## Fase 1: Query Builder lengkap
+
+- [ ] Select: `select`, `addSelect`, `distinct`, `selectRaw`.
+- [ ] Where: `where` (termasuk array dan closure bersarang), `orWhere`, `whereNot`, `whereIn`/`whereNotIn`, `whereNull`/`whereNotNull`, `whereBetween`/`whereNotBetween`, `whereColumn`, `whereExists`, `whereDate`/`whereMonth`/`whereDay`/`whereYear`/`whereTime`, `whereLike`, `whereAny`/`whereAll`/`whereNone`, `whereJsonContains`/`whereJsonLength`, `whereFullText`, `whereRaw`/`orWhereRaw`.
+- [ ] Join: `join`, `leftJoin`, `rightJoin`, `crossJoin`, join dengan closure, `joinSub`, `joinLateral`.
+- [ ] `groupBy`, `having`, `havingRaw`, `havingBetween`.
+- [ ] `orderBy`, `orderByDesc`, `latest`, `oldest`, `inRandomOrder`, `reorder`, `orderByRaw`.
+- [ ] `limit`/`take`, `offset`/`skip`, `forPage`.
+- [ ] `union`, `unionAll`, subquery di `select`/`from`/`where`.
+- [ ] Kondisional: `when`, `unless`, `tap`.
+- [ ] Pengambilan: `get`, `first`, `firstOrFail`, `sole`, `value`, `pluck`, `find`, `exists`, `doesntExist`.
+- [ ] Agregat: `count`, `max`, `min`, `avg`, `sum`.
+- [ ] Data besar: `chunk`, `chunkById`, `each`, `lazy`, `lazyById`, `cursor` (**⚠ beda dari PHP:** pakai `AsyncIterable` dan `for await`).
+- [ ] Tulis: `insert`, `insertGetId`, `insertOrIgnore`, `insertUsing`, `upsert`, `update`, `updateOrInsert`, `increment`/`decrement` (termasuk `incrementEach`), `delete`, `truncate`. `RETURNING` hanya di dialect yang `supports(..., 'returning')`.
+- [ ] Lock: `lockForUpdate`, `sharedLock`.
+- [ ] Debug: `toSql`, `toRawSql`, `dump`, `dd`.
+- [ ] Paginasi: `paginate`, `simplePaginate`, `cursorPaginate`, dengan bentuk JSON yang sama dengan Laravel (`current_page`, `data`, `per_page`, `total`, `links`, ...).
+
+## Fase 2: Model inti
+
+- [ ] Konvensi: `table` (default nama class jamak snake_case, sama seperti `make:model`), `primaryKey`, `keyType`, `incrementing`, `connection`, `perPage`.
+- [ ] Ambil: `Model.all`, `find`, `findOrFail`, `findMany`, `findOr`, `first`, `firstWhere`, `firstOr`, `firstOrFail`. Error `ModelNotFoundException` dengan nama model dan id.
+- [ ] Simpan: `new User()` + `save()`, `Model.create`, `update`, `fill`, `forceFill`, `push`, `firstOrCreate`, `firstOrNew`, `updateOrCreate`, `saveQuietly`.
+- [ ] Mass assignment: `fillable`, `guarded`, `MassAssignmentException`, `unguard`.
+- [ ] Hapus: `delete`, `Model.destroy`, `forceDelete`.
+- [ ] Timestamps: `created_at`/`updated_at`, `timestamps = false`, `CREATED_AT`/`UPDATED_AT`, `dateFormat`, `touch`, `withoutTimestamps`.
+- [ ] Status: `exists`, `wasRecentlyCreated`, `isDirty`, `isClean`, `wasChanged`, `getOriginal`, `getChanges`, `getDirty`.
+- [ ] Lainnya: `refresh`, `fresh`, `replicate`, `is`/`isNot`, `getKey`, `getTable`, `newQuery`.
+- [ ] Strict mode: `Model.shouldBeStrict()`, `preventLazyLoading`, `preventSilentlyDiscardingAttributes`, `preventAccessingMissingAttributes`.
+
+## Fase 3: Atribut, cast, serialisasi
+
+- [ ] `casts`: `int`, `float`, `decimal:<n>`, `bool`, `string`, `array`/`json`/`object`, `collection`, `date`/`datetime`/`immutable_datetime` (dengan format), `timestamp`, `encrypted`, enum, dan class cast buatan sendiri (`CastsAttributes`: `get`/`set`).
+  - **❓ keputusan:** library tanggal (Laravel pakai Carbon). Pilihan: `Date` bawaan, `Temporal` (kalau sudah stabil di runtime), atau library seperti `dayjs`.
+- [ ] Accessor dan mutator (padanan `Attribute::make(get, set)`). **⚠ beda dari PHP:** dideklarasikan sebagai method atau objek statis, bukan nama method ajaib `getFooAttribute`.
+- [ ] Serialisasi: `toArray`, `toJSON` (dipanggil otomatis oleh `JSON.stringify`), `hidden`, `visible`, `appends`, `makeHidden`/`makeVisible`, `setHidden`, format tanggal di JSON.
+
+## Fase 4: Collection
+
+- [ ] `Collection` dengan method Laravel yang umum: `map`, `filter`, `reject`, `pluck`, `keyBy`, `groupBy`, `sortBy`, `first`, `last`, `contains`, `sum`, `avg`, `each`, `chunk`, `unique`, `values`, `toArray`, `toJSON`, dan lainnya.
+- [ ] `EloquentCollection`: `find`, `modelKeys`, `load`, `loadMissing`, `loadCount`, `fresh`, `makeHidden`, `toQuery`, `except`, `only`, `diff`, `intersect`.
+- [ ] `get()` mengembalikan `EloquentCollection`. **❓ keputusan:** turunan `Array` (bisa `for...of` dan spread langsung) atau class sendiri. Rekomendasi: turunan `Array`.
+
+## Fase 5: Relasi
+
+- [ ] `hasOne`, `hasMany`, `belongsTo`, `belongsToMany` (pivot, `withPivot`, `withTimestamps`, `as`, `using` pivot model, `wherePivot`).
+- [ ] `hasOneThrough`, `hasManyThrough`, `latestOfMany`/`oldestOfMany`/`ofMany`.
+- [ ] Polimorfik: `morphOne`, `morphMany`, `morphTo`, `morphToMany`, `morphedByMany`, `Relation.enforceMorphMap`.
+- [ ] Eager loading: `with` (bersarang `posts.comments`, dengan constraint, kolom tertentu), `without`, `withOnly`, `load`, `loadMissing`, `loadMorph`, properti `with` di model.
+- [ ] Query relasi: `has`, `orHas`, `whereHas`, `orWhereHas`, `doesntHave`, `whereDoesntHave`, `whereRelation`, `whereBelongsTo`, `whereMorphRelation`.
+- [ ] Agregat relasi: `withCount`, `withSum`, `withAvg`, `withMin`, `withMax`, `withExists`, `loadCount`.
+- [ ] Menyimpan lewat relasi: `save`, `saveMany`, `create`, `createMany`, `associate`, `dissociate`, `attach`, `detach`, `sync`, `syncWithoutDetaching`, `toggle`, `updateExistingPivot`.
+- [ ] `withDefault`, `touches`, `chaperone`.
+- **⚠ beda dari PHP:** lazy loading `$user->posts` sinkron di PHP. Di JS akses database selalu async. Usulan: `user.posts` berisi data yang sudah dimuat (`with`/`load`), `await user.posts()` mengembalikan query relasi, dan akses ke relasi yang belum dimuat melempar error yang jelas (sama seperti `preventLazyLoading`). **❓ keputusan** sebelum fase ini.
+
+## Fase 6: Scope dan trait
+
+- [ ] Local scope: padanan `scopeActive` → `User.active()` dan `User.query().active()`, dengan type.
+- [ ] Global scope: `addGlobalScope`, class `Scope`, `withoutGlobalScope(s)`, atribut `ScopedBy`.
+- [ ] Soft delete: `SoftDeletes` (`deleted_at`, `withTrashed`, `onlyTrashed`, `restore`, `forceDelete`, `trashed`).
+- [ ] Prunable dan MassPrunable.
+- **⚠ beda dari PHP:** trait PHP diganti mixin TypeScript (fungsi yang menerima class dan mengembalikan class turunan).
+
+## Fase 7: Event dan observer
+
+- [ ] Event: `retrieved`, `creating`, `created`, `updating`, `updated`, `saving`, `saved`, `deleting`, `deleted`, `trashed`, `forceDeleting`, `forceDeleted`, `restoring`, `restored`, `replicating`. Event `-ing` bisa membatalkan dengan `return false`.
+- [ ] `booted()`/`boot()` statis, `Model.creating(fn)` dan sejenisnya, observer class (`Model.observe`), `withoutEvents`, `saveQuietly`/`deleteQuietly`.
+
+## Fase 8: Schema, migrasi, seeder, factory
+
+- [ ] Schema builder: `Schema.create`, `Schema.table`, `Schema.drop`/`dropIfExists`, `hasTable`/`hasColumn`, `Blueprint` (`id`, `foreignId`, `string`, `text`, `integer`, `boolean`, `json`, `timestamps`, `softDeletes`, `morphs`, ...), modifier (`nullable`, `default`, `unique`, `index`, `after`, `change`), index, foreign key (`constrained`, `cascadeOnDelete`). Per dialect, MySQL lewat pengecualian `Feature`.
+- [ ] Migrasi: tabel `migrations` dengan `batch`, perintah `migrate`, `migrate:rollback`, `migrate:reset`, `migrate:refresh`, `migrate:fresh`, `migrate:status`, `--step`, `--pretend`.
+- [ ] Seeder dan factory: `Model.factory()`, `count`, `state`, `sequence`, `for`, `has`, `make`/`create`, `db:seed`. **❓ keputusan:** library data palsu (padanan Faker), misalnya `@faker-js/faker`.
+- [ ] CLI: `make:migration`, `make:seeder`, `make:factory`, `make:observer`, `make:cast`, `make:scope`, flag `make:model -m -f -s -c --all`, `db:wipe`, `model:show`.
+
+## Fase 9: Pelengkap
+
+- [ ] Read/write connection terpisah, `sticky`.
+- [ ] Transaksi bertingkat (savepoint), `transaction(fn, attempts)` untuk deadlock.
+- [ ] `DB.listen`, log query, `whenQueryingForLongerThan`.
+- [ ] API Resource (`JsonResource`, `ResourceCollection`). Ini fitur Laravel di luar Eloquent; **❓ keputusan** apakah masuk lingkup.
+- [ ] Dokumentasi: tabel padanan "Eloquent → fluent-ts", termasuk semua titik ⚠.
+
+## Yang sengaja tidak disamakan
+
+- **Dynamic where** (`User::whereEmail('x')`): bisa dibuat dengan `Proxy` dan template literal type, tapi berisiko bentrok nama dan memperlambat. Diusulkan tidak dibuat; pakai `where('email', 'x')`. **❓ keputusan**.
+- **Facade dan container Laravel** di luar `DB`: bukan bagian Eloquent.
+- **Sinkron:** semua yang menyentuh database mengembalikan `Promise`.
+
+## Urutan dan ukuran
+
+Fase 0 wajib pertama. Fase 1 dan 2 bisa paralel setelah fase 0. Fase 3 dan 4 dibutuhkan fase 5. Fase 8 bisa dikerjakan kapan saja setelah fase 0, dan membantu tes fase lain (tabel tes dibuat lewat Schema, bukan SQL mentah per dialect).
+
+Perkiraan kasar: fase 0 sampai 2 adalah inti yang membuat library bisa dipakai; fase 5 (relasi) paling besar dan paling sulit.

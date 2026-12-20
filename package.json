@@ -1,0 +1,31 @@
+{
+  "name": "fluent-ts",
+  "module": "src/main.ts",
+  "exports": {
+    ".": "./src/main.ts",
+    "./bun": "./src/Drivers/BunDriver.ts"
+  },
+  "bin": {
+    "fluent": "src/cli.ts"
+  },
+  "author": {
+    "name": "Jundi",
+    "url": "https://jundi.is-a.dev"
+  },
+  "type": "module",
+  "scripts": {
+    "fluent": "bun src/cli.ts",
+    "test": "bun test",
+    "typecheck": "bun check"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^7"
+  },
+  "dependencies": {
+    "@boringnode/pluralize": "0.1.*",
+    "@jund-fauz/j-kompact": "npm:@jsr/jund-fauz__j-kompact@^0.3.3"
+  }
+}
