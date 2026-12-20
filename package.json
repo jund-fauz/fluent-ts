@@ -16,7 +16,7 @@
   "scripts": {
     "fluent": "bun src/cli.ts",
     "test": "bun test",
-    "typecheck": "bun check"
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tests/types-config/tsconfig.plain.json && tsc --noEmit -p tests/types-config/tsconfig.mixed.json"
   },
   "devDependencies": {
     "@types/bun": "latest"

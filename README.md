@@ -208,17 +208,6 @@ const byId = await User.pluck("name", "id")        // KObject: byId[1], byId.get
 JSON.stringify(byId)                               // '{"1":"Jundi"}'
 ```
 
-The types include the plain variants: a list is `CollectionResult<T>` (`KArray<T> | T[]`) and a keyed
-result is `KeyedResult<T>` (`KObject<T> | Record<string, T>`). Array methods work directly; narrow
-before using a KArray or KObject method:
-
-```ts
-const users = await User.all()
-users.map(user => user.name)                       // fine
-if (users instanceof KArray) users.unique()        // KArray methods after narrowing
-if (byId instanceof KObject) byId.toJSON()
-```
-
 `KArray` is not a Laravel Collection: methods with the same name can work differently (`where`, `sort`,
 the one-based `cut`). See the j-kompact README. To get plain arrays and objects, set
 `returnPlainObject` on the connection, or per query:
@@ -226,6 +215,36 @@ the one-based `cut`). See the j-kompact README. To get plain arrays and objects,
 ```ts
 await DB.table("users").options({ returnPlainObject: true }).get() // a plain array
 ```
+
+TypeScript cannot see that runtime option, so tell it with a declaration file. `bun fluent config:types`
+writes one to `src/fluent.d.ts` (`--path` to change it):
+
+```sh
+bun fluent config:types --plain   # every connection sets returnPlainObject
+bun fluent config:types --mixed   # only some connections or queries do
+```
+
+```ts
+// src/fluent.d.ts, written by --plain
+import "fluent-ts"
+
+declare module "fluent-ts" {
+    interface FluentConfig {
+        returnPlainObject: true                    // --mixed writes boolean
+    }
+}
+```
+
+| Declaration | List (`CollectionResult<T>`) | Keyed (`KeyedResult<T>`) |
+| --- | --- | --- |
+| none (default) | `KArray<T>` | `KObject<T>` |
+| `true` | `T[]` | `Record<string, T>` |
+| `boolean` | `KArray<T> \| T[]` | `KObject<T> \| Record<string, T>` |
+
+With `boolean`, array methods work directly; narrow before a KArray or KObject method:
+`if (users instanceof KArray) users.unique()`. Keep the declaration in step with the option: with
+`returnPlainObject: true` and no declaration, the types still say `KArray` while the values are plain
+arrays, and KArray methods fail at runtime.
 
 Importing j-kompact adds the methods `asKArray`, `lazyFlat` and `delete` to `Array.prototype`.
 
@@ -248,6 +267,7 @@ are there too, and cover every query on the connection until the transaction end
 ```bash
 bun fluent make:model BlogPost                     # src/Models/BlogPost.ts, table "blog_posts"
 bun fluent make:model Person --table people --dir app/Models --force
+bun fluent config:types --plain                    # src/fluent.d.ts, see Collections
 ```
 
 ## Differences from Laravel

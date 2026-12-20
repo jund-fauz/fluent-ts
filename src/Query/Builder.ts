@@ -12,13 +12,33 @@ import type { Grammar } from "./Grammars/Grammar.ts"
 export type AnyBuilder = Builder<any, any>
 
 /**
- * A list result, Laravel's Collection: a `KArray` by default (decision 0011), a plain array when
- * `returnPlainObject` is on. Narrow with `instanceof KArray` (or `.asKArray()`) for KArray methods.
+ * Type-level settings the app declares to match its runtime options (decision 0014). TypeScript cannot
+ * read `returnPlainObject` from `addConnection`, so an app that turns it on says so here, in a `.d.ts`
+ * file that `bun fluent config:types` writes:
+ *
+ * ```ts
+ * declare module "fluent-ts" {
+ *     interface FluentConfig { returnPlainObject: true } // `boolean` when only some connections use it
+ * }
+ * ```
  */
-export type CollectionResult<T> = KArray<T> | T[]
+export interface FluentConfig {}
 
-/** A keyed result: a `KObject` by default, a plain object when `returnPlainObject` is on. */
-export type KeyedResult<T> = KObject<T> | Record<string, T>
+type PlainSetting = FluentConfig extends { returnPlainObject: infer P } ? P : false
+
+/**
+ * A list result, Laravel's Collection: a `KArray` (decision 0011), or a plain array when
+ * `FluentConfig` declares `returnPlainObject: true`. Declared `boolean`, it is either one, so narrow
+ * with `instanceof KArray` (or `.asKArray()`) before KArray methods.
+ */
+export type CollectionResult<T> = [PlainSetting] extends [true] ? T[]
+    : [PlainSetting] extends [false] ? KArray<T>
+    : KArray<T> | T[]
+
+/** A keyed result: a `KObject`, or a plain object per `FluentConfig`, like {@link CollectionResult}. */
+export type KeyedResult<T> = [PlainSetting] extends [true] ? Record<string, T>
+    : [PlainSetting] extends [false] ? KObject<T>
+    : KObject<T> | Record<string, T>
 
 /** Laravel's `Builder::$operators`; a grammar may add its own. Compared case-insensitively. */
 export const operators = [
@@ -1490,12 +1510,13 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
 
     /** A list as Laravel's Collection: a `KArray`, or the array itself with `returnPlainObject`. */
     protected collect<T>(items: T[]): CollectionResult<T> {
-        return this.returnsPlainObjects() ? items : KArray.from(items)
+        // The type follows FluentConfig, which the app keeps in step with its runtime option.
+        return (this.returnsPlainObjects() ? items : KArray.from(items)) as CollectionResult<T>
     }
 
     /** A keyed result as a `KObject`, or the object itself with `returnPlainObject`. */
     protected collectKeyed<T>(object: Record<string, T>): KeyedResult<T> {
-        return this.returnsPlainObjects() ? object : new KObject(object)
+        return (this.returnsPlainObjects() ? object : new KObject(object)) as KeyedResult<T>
     }
 
     protected runSelect(): Promise<Row[]> {

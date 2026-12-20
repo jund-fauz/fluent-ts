@@ -1,4 +1,3 @@
-import { KObject } from "@jund-fauz/j-kompact"
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { Cursor, DB, MultipleRecordsFoundException, RecordNotFoundException, RecordsNotFoundException, type Connection, type Row } from "fluent-ts"
 import { BunDriver } from "fluent-ts/bun"
@@ -173,9 +172,7 @@ for (const [name, url] of databases) {
             await expect(t().where('team', 'red').sole()).rejects.toBeInstanceOf(MultipleRecordsFoundException)
             await expect(t().where('name', 'Zed').sole()).rejects.toBeInstanceOf(RecordsNotFoundException)
             await expect(t().where('name', 'Zed').firstOrFail()).rejects.toBeInstanceOf(RecordNotFoundException)
-            const votesByName = await t().orderBy('name').pluck('votes', 'name')
-            expect(votesByName).toBeInstanceOf(KObject)
-            expect((votesByName as KObject<unknown>).toJSON()).toEqual({ Ana: 5, Cici: 0, Dodi: 7, budi: 10 })
+            expect((await t().orderBy('name').pluck('votes', 'name')).toJSON()).toEqual({ Ana: 5, Cici: 0, Dodi: 7, budi: 10 })
         })
 
         test('order, limit, offset and union', async () => {

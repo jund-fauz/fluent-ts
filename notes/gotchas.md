@@ -22,7 +22,8 @@ Baca file ini sebelum mulai kerja, supaya masalah yang sama tidak dipecahkan ula
 ## j-kompact
 
 - **`KArray.sort()` tanpa argumen tidak sama dengan `Array.prototype.sort()`**: angka diurutkan numerik dan string dengan `localeCompare` (`['Ana', 'budi', 'Cici']`, bukan urutan kode `['Ana', 'Cici', 'budi']`). Di tes, urutkan salinan biasa: `[...hasil].sort()`.
-- **Method KArray/KObject pada hasil query ditolak `tsc`** ("Property ... does not exist on type 'T[]'"). Type hasil adalah union dengan versi plain ([0013](decisions/0013-type-hasil-union-plain.md)). Narrowing dulu: `if (x instanceof KArray)` / `instanceof KObject`.
+- **Method KArray/KObject pada hasil query ditolak `tsc`** ("Property ... does not exist on type 'T[]'"). Ada deklarasi `FluentConfig` dengan `returnPlainObject: true` atau `boolean` ([0014](decisions/0014-fluentconfig-module-augmentation.md)). Dengan `boolean`, narrowing dulu: `if (x instanceof KArray)` / `instanceof KObject`.
+- **Fixture `declare module "fluent-ts"` mengubah type semua file dalam satu program.** Taruh di `tests/types-config/` dengan tsconfig sendiri (`files`), dan biarkan dikecualikan dari tsconfig utama. Kalau `exclude` diisi, `node_modules` harus ikut ditulis karena default-nya hilang.
 - **`expect(kArray).toEqual([...])` lolos saat runtime, tapi type-nya ditolak `tsc`** (type `expect` mengikuti nilai yang dicek). Tulis `expect([...kArray]).toEqual([...])`; untuk `KObject`, `expect(k.toJSON()).toEqual({...})`.
 - **Setelah `git pull` di repo j-kompact, jalankan `bun install --frozen-lockfile`** sebelum `bun run typecheck`; tanpa itu `eslint` dan `@stylistic/eslint-plugin` tidak ditemukan.
 

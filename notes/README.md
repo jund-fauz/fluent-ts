@@ -33,7 +33,8 @@ Jebakan yang sudah pernah ditemui (bun, Windows, shell, driver database) dicatat
 | [0010](decisions/0010-model-inti-fase-2.md) | Model inti dan builder model (fase 2) | Diterima |
 | [0011](decisions/0011-collection-karray.md) | Collection adalah `KArray`, hasil berkunci `KObject` | Diterima |
 | [0012](decisions/0012-static-model-diteruskan-otomatis.md) | Method statis model diteruskan otomatis | Diterima |
-| [0013](decisions/0013-type-hasil-union-plain.md) | Type hasil list/berkunci memasukkan versi plain | Diterima |
+| [0013](decisions/0013-type-hasil-union-plain.md) | Type hasil list/berkunci memasukkan versi plain | Digantikan 0014 |
+| [0014](decisions/0014-fluentconfig-module-augmentation.md) | Type hasil mengikuti `FluentConfig` (module augmentation) | Diterima |
 
 ## Rencana
 

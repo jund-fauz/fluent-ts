@@ -2,6 +2,7 @@
 
 - Tanggal: 2026-12-20
 - Status: Diterima, menggantikan poin "type TypeScript tetap `KArray`/`KObject`" di [0011](0011-collection-karray.md)
+- Digantikan oleh [0014](0014-fluentconfig-module-augmentation.md)
 
 ## Konteks
 

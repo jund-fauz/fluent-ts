@@ -208,17 +208,6 @@ const byId = await User.pluck("name", "id")        // KObject: byId[1], byId.get
 JSON.stringify(byId)                               // '{"1":"Jundi"}'
 ```
 
-Type-nya memuat versi plain: list bertipe `CollectionResult<T>` (`KArray<T> | T[]`) dan hasil berkunci
-`KeyedResult<T>` (`KObject<T> | Record<string, T>`). Method array bisa langsung dipakai; untuk method
-KArray atau KObject, narrowing dulu:
-
-```ts
-const users = await User.all()
-users.map(user => user.name)                       // langsung bisa
-if (users instanceof KArray) users.unique()        // method KArray setelah narrowing
-if (byId instanceof KObject) byId.toJSON()
-```
-
 `KArray` bukan Collection Laravel: method dengan nama yang sama bisa bekerja berbeda (`where`, `sort`,
 `cut` yang berbasis indeks 1). Lihat README j-kompact. Untuk mendapatkan array dan objek biasa, isi
 `returnPlainObject` di koneksi, atau per query:
@@ -226,6 +215,36 @@ if (byId instanceof KObject) byId.toJSON()
 ```ts
 await DB.table("users").options({ returnPlainObject: true }).get() // array biasa
 ```
+
+TypeScript tidak bisa melihat opsi runtime itu, jadi beri tahu lewat file deklarasi. `bun fluent config:types`
+menuliskannya ke `src/fluent.d.ts` (`--path` untuk mengganti lokasinya):
+
+```sh
+bun fluent config:types --plain   # semua koneksi memakai returnPlainObject
+bun fluent config:types --mixed   # hanya sebagian koneksi atau query
+```
+
+```ts
+// src/fluent.d.ts, hasil --plain
+import "fluent-ts"
+
+declare module "fluent-ts" {
+    interface FluentConfig {
+        returnPlainObject: true                    // --mixed menulis boolean
+    }
+}
+```
+
+| Deklarasi | List (`CollectionResult<T>`) | Berkunci (`KeyedResult<T>`) |
+| --- | --- | --- |
+| tidak ada (default) | `KArray<T>` | `KObject<T>` |
+| `true` | `T[]` | `Record<string, T>` |
+| `boolean` | `KArray<T> \| T[]` | `KObject<T> \| Record<string, T>` |
+
+Dengan `boolean`, method array langsung bisa dipakai; untuk method KArray atau KObject, narrowing dulu:
+`if (users instanceof KArray) users.unique()`. Samakan deklarasi dengan opsinya: kalau
+`returnPlainObject: true` dipakai tanpa deklarasi, type tetap mengaku `KArray` padahal nilainya array
+biasa, dan method KArray gagal saat runtime.
 
 Mengimpor j-kompact menambah method `asKArray`, `lazyFlat`, dan `delete` ke `Array.prototype`.
 
@@ -249,6 +268,7 @@ di koneksi itu sampai transaksinya selesai.
 ```bash
 bun fluent make:model BlogPost                     # src/Models/BlogPost.ts, tabel "blog_posts"
 bun fluent make:model Person --table people --dir app/Models --force
+bun fluent config:types --plain                    # src/fluent.d.ts, lihat Collection
 ```
 
 ## Beda dari Laravel
