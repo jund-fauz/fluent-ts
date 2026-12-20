@@ -1,6 +1,6 @@
 import type { Row } from "../../Database/Driver.ts"
 import { Expression } from "../../Database/Expression.ts"
-import { JoinClause, type Builder, type Column, type DateWhereType, type Having, type Order, type Where } from "../Builder.ts"
+import { JoinClause, type AnyBuilder as Builder, type Column, type DateWhereType, type Having, type Order, type Where } from "../Builder.ts"
 import { supports, type Dialect, type Feature } from "../Dialect.ts"
 
 type WhereOf<T extends Where['type']> = Extract<Where, { type: T }>
@@ -21,6 +21,11 @@ export abstract class Grammar {
 
     /** `insertGetId` reads the id from `RETURNING` (PostgreSQL) instead of the driver's last insert id. */
     readonly insertGetIdUsesReturning: boolean = false
+
+    /** Laravel's `getDateFormat`: how dates are written to the database (PHP `date` tokens). */
+    getDateFormat(): string {
+        return 'Y-m-d H:i:s'
+    }
 
     supports(feature: Feature): boolean {
         return supports(this.dialect, feature)

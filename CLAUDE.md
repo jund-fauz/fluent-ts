@@ -5,8 +5,8 @@ Query builder dan model ala Laravel Eloquent untuk TypeScript. Runtime utama bun
 ## Perintah
 
 - Tes: `bun test` (tes database asli butuh `.env.test.local`, lihat `.env.example`)
-- Cek type: `bunx tsc --noEmit -p .` (termasuk `tests/types.ts`, yang tidak dijalankan `bun test`)
-- CLI: `bun fluent make:model <Name>`
+- Cek type: `bun run typecheck`. Isinya `tsc` untuk tsconfig utama (termasuk `tests/types.ts`, yang tidak dijalankan `bun test`) dan untuk `tests/types-config/tsconfig.{plain,mixed}.json`: fixture `FluentConfig` per mode, dikecualikan dari tsconfig utama karena augmentation berlaku ke seluruh program ([0014](notes/decisions/0014-fluentconfig-module-augmentation.md))
+- CLI: `bun fluent make:model <Name>`, `bun fluent config:types --plain|--mixed`
 
 ## 📝 Notes (WAJIB)
 
@@ -22,3 +22,4 @@ Catat setiap keputusan, temuan, dan catatan kerja di `notes/` (lihat `notes/READ
 ## Git
 
 - Pesan commit **tanpa** baris `Co-Authored-By` atau atribusi Claude lainnya (permintaan pengguna 2026-12-20).
+- Pesan commit mengikuti [Conventional Commits](https://www.conventionalcommits.org/): `feat(scope): ...` untuk fitur baru, `fix(...)` perbaikan bug, `docs(...)` dokumentasi dan catatan, `refactor(...)`, `test(...)`, `chore(...)` (dependency, konfigurasi) (permintaan pengguna 2026-12-20).

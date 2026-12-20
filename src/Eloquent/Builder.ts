@@ -1,7 +1,14 @@
+import type { Connection } from "../Database/Connection.ts"
 import type { Row } from "../Database/Driver.ts"
-import type { Expression } from "../Database/Expression.ts"
-import type { Builder as QueryBuilder, Operator } from "../Query/Builder.ts"
-import type { Model, ModelStatic } from "./Model.ts"
+import { Expression } from "../Database/Expression.ts"
+import { UniqueConstraintViolationException } from "../Database/QueryException.ts"
+import type { Cursor, CursorPaginator } from "../Pagination/CursorPaginator.ts"
+import type { LengthAwarePaginator } from "../Pagination/LengthAwarePaginator.ts"
+import type { Paginator } from "../Pagination/Paginator.ts"
+import { Builder as QueryBuilder, type Bool, type CollectionResult, type Column, type Operator, type SubQuery } from "../Query/Builder.ts"
+import { RecordsNotFoundException } from "../Query/Exceptions.ts"
+import { ModelNotFoundException } from "./Exceptions.ts"
+import type { Attributes, Model } from "./Model.ts"
 
 /**
  * The arguments of `where`, typed per column. Like Laravel, with three arguments the second one is an
@@ -13,43 +20,379 @@ export type WhereArgs<T> = {
         | [column: K, operatorOrValue: Operator | T[K], value: T[K]]
 }[keyof T & string]
 
-/** Laravel's Eloquent `Builder`: wraps a query builder and returns models instead of rows. */
-export class Builder<T extends Model> {
-    constructor(readonly query: QueryBuilder, readonly model: ModelStatic<T>) {}
+/** A column the model does not declare: qualified (`users.id`) or a JSON path (`meta->lang`). */
+export type QualifiedColumn = `${string}.${string}` | `${string}->${string}`
 
-    where(...args: WhereArgs<import("./Model.ts").Attributes<T>>): this {
-        this.query.where(...(args as [string, string, unknown]))
+/** Every form of `where` on a model's builder; plain column names are checked against the model. */
+export type ModelWhereArgs<T extends Model> =
+    | WhereArgs<Attributes<T>>
+    | [column: QualifiedColumn | Expression, operatorOrValue?: unknown, value?: unknown, boolean?: Bool]
+    | [column: (keyof Attributes<T> & string) | QualifiedColumn, operator: string, value: (query: QueryBuilder) => unknown, boolean?: Bool]
+    | [column: (query: Builder<T>) => unknown, operatorOrValue?: undefined, value?: undefined, boolean?: Bool]
+    | [column: Partial<Attributes<T>> | [string, ...unknown[]][], operatorOrValue?: undefined, value?: undefined, boolean?: Bool]
 
-        return this
+type PerPage = number | ((total: number) => number) | null
+
+const afterLast = (value: string, search: string): string => value.slice(value.lastIndexOf(search) + 1)
+
+/**
+ * Laravel's Eloquent `Builder`: a query builder that returns models. ⚠ In Laravel it wraps a
+ * `Query\Builder` and forwards calls through `__call`; here it extends it, so every query method is
+ * available with its type, and `getQuery()` returns the builder itself (decision 0010).
+ */
+export class Builder<T extends Model> extends QueryBuilder<T, ModelWhereArgs<T>> {
+    constructor(connection: Connection, public model: T) {
+        super(connection)
+        this.fromTable(model.getTable())
     }
 
-    async get(columns?: (string | Expression)[]): Promise<T[]> {
-        return this.hydrate(await this.query.get(columns))
-    }
+    // The model
 
-    hydrate(rows: Row[]): T[] {
-        const instance = new this.model()
-
-        return rows.map(row => instance.newFromBuilder(row))
-    }
-
-    getQuery(): QueryBuilder {
-        return this.query
-    }
-
-    getModel(): ModelStatic<T> {
+    getModel(): T {
         return this.model
     }
 
-    toSql(): string {
-        return this.query.toSql()
+    setModel(model: T): this {
+        this.model = model
+
+        return this.fromTable(model.getTable())
     }
 
-    toRawSql(): string {
-        return this.query.toRawSql()
+    /** ⚠ The builder itself (Laravel returns the wrapped query builder); use `toBase()` for a plain copy. */
+    getQuery(): QueryBuilder<T, ModelWhereArgs<T>> {
+        return this
     }
 
-    getBindings(): unknown[] {
-        return this.query.getBindings()
+    /** A plain query builder with this query's clauses, returning rows. */
+    toBase(): QueryBuilder {
+        const base = Object.assign(new QueryBuilder(this.connection), this.clone()) as QueryBuilder & { model?: unknown }
+        delete base.model
+
+        return base
+    }
+
+    newModelInstance(attributes: Row = {}): T {
+        return this.model.newInstance(attributes).setConnection(this.connection.getName())
+    }
+
+    hydrate(rows: Row[]): CollectionResult<T> {
+        return this.collect(rows.map(row => this.model.newFromBuilder(row, this.connection.getName())))
+    }
+
+    // Wheres
+
+    /** `where <table>.<key> = ?`, or `in (...)` for several ids or models. */
+    whereKey(id: unknown): this {
+        return this.addKeyWhere(id, false)
+    }
+
+    whereKeyNot(id: unknown): this {
+        return this.addKeyWhere(id, true)
+    }
+
+    // Reading
+
+    override async get(columns: Column[] = ['*']): Promise<CollectionResult<T>> {
+        return this.hydrate(await this.getRows(columns))
+    }
+
+    getModels(columns: Column[] = ['*']): Promise<CollectionResult<T>> {
+        return this.get(columns)
+    }
+
+    override find(id: unknown[], columns?: Column[]): Promise<CollectionResult<T>>
+    override find(id: unknown, columns?: Column[]): Promise<T | null>
+    override async find(id: unknown, columns: Column[] = ['*']): Promise<T | CollectionResult<T> | null> {
+        if (Array.isArray(id)) {
+            return this.findMany(id, columns)
+        }
+
+        return this.whereKey(id).first(columns)
+    }
+
+    async findMany(ids: unknown[], columns: Column[] = ['*']): Promise<CollectionResult<T>> {
+        return ids.length === 0 ? this.collect<T>([]) : this.whereKey(ids).get(columns)
+    }
+
+    /** Throws `ModelNotFoundException` when the model, or any of the models, is missing. */
+    findOrFail(id: unknown[], columns?: Column[]): Promise<CollectionResult<T>>
+    findOrFail(id: unknown, columns?: Column[]): Promise<T>
+    async findOrFail(id: unknown, columns: Column[] = ['*']): Promise<T | CollectionResult<T>> {
+        if (Array.isArray(id)) {
+            const ids = [...new Set(id)]
+            const models = await this.findMany(ids, columns)
+
+            if (models.length !== ids.length) {
+                const found = models.map(model => String(model.getKey()))
+
+                throw new ModelNotFoundException().setModel(this.modelName(), ids.filter(key => !found.includes(String(key))))
+            }
+
+            return models
+        }
+
+        const model = await this.find(id, columns)
+
+        if (model === null) {
+            throw new ModelNotFoundException().setModel(this.modelName(), id)
+        }
+
+        return model
+    }
+
+    async findOrNew(id: unknown, columns: Column[] = ['*']): Promise<T> {
+        return (await this.find(id, columns)) ?? this.newModelInstance()
+    }
+
+    override async findOr<U>(id: unknown, columns: Column[] | (() => U), callback?: () => U): Promise<T | U> {
+        const [list, fallback] = typeof columns === 'function' ? [['*'], columns] : [columns, callback!]
+
+        return (await this.find(id, list)) ?? fallback()
+    }
+
+    override async firstOrFail(columns: Column[] = ['*']): Promise<T> {
+        const model = await this.first(columns)
+
+        if (model === null) {
+            throw new ModelNotFoundException().setModel(this.modelName())
+        }
+
+        return model
+    }
+
+    async firstOr<U>(columns: Column[] | (() => U), callback?: () => U): Promise<T | U> {
+        const [list, fallback] = typeof columns === 'function' ? [['*'], columns] : [columns, callback!]
+
+        return (await this.first(list)) ?? fallback()
+    }
+
+    firstWhere(...args: ModelWhereArgs<T>): Promise<T | null> {
+        return this.where(...args).first()
+    }
+
+    override async sole(columns: Column[] = ['*']): Promise<T> {
+        try {
+            return await super.sole(columns)
+        } catch (error) {
+            if (error instanceof RecordsNotFoundException) {
+                throw new ModelNotFoundException().setModel(this.modelName())
+            }
+
+            throw error
+        }
+    }
+
+    /** The attribute of the first model, like Laravel (a raw expression is read from the row). */
+    override async value(column: Column): Promise<unknown> {
+        if (column instanceof Expression) {
+            return super.value(column)
+        }
+
+        return (await this.first([column]))?.getAttribute(afterLast(column, '.')) ?? null
+    }
+
+    override async soleValue(column: Column): Promise<unknown> {
+        if (column instanceof Expression) {
+            return super.soleValue(column)
+        }
+
+        return (await this.sole([column])).getAttribute(afterLast(column, '.'))
+    }
+
+    // Creating
+
+    make(attributes: Row = {}): T {
+        return this.newModelInstance(attributes)
+    }
+
+    async create(attributes: Row = {}): Promise<T> {
+        const model = this.newModelInstance(attributes)
+        await model.save()
+
+        return model
+    }
+
+    /** `create` without mass assignment checks. */
+    async forceCreate(attributes: Row): Promise<T> {
+        const model = this.newModelInstance().forceFill(attributes)
+        await model.save()
+
+        return model
+    }
+
+    /** The first model matching `attributes`, or a new unsaved one with `attributes` and `values`. */
+    async firstOrNew(attributes: Row = {}, values: Row = {}): Promise<T> {
+        return (await this.clone().addWhereMap(attributes).first()) ?? this.newModelInstance({ ...attributes, ...values })
+    }
+
+    /** The first model matching `attributes`, or a new saved one (through `createOrFirst`, like Laravel 11). */
+    async firstOrCreate(attributes: Row = {}, values: Row = {}): Promise<T> {
+        return (await this.clone().addWhereMap(attributes).first()) ?? this.createOrFirst(attributes, values)
+    }
+
+    /**
+     * Creates the model; if a unique index refuses it, returns the existing one instead. Inside a
+     * transaction the insert runs in a savepoint, so the failure does not abort the transaction.
+     */
+    async createOrFirst(attributes: Row = {}, values: Row = {}): Promise<T> {
+        try {
+            return await this.withSavepointIfNeeded(() => this.clone().create({ ...attributes, ...values }))
+        } catch (error) {
+            if (error instanceof UniqueConstraintViolationException) {
+                return this.clone().addWhereMap(attributes).firstOrFail()
+            }
+
+            throw error
+        }
+    }
+
+    async updateOrCreate(attributes: Row, values: Row = {}): Promise<T> {
+        const model = await this.firstOrCreate(attributes, values)
+
+        if (!model.wasRecentlyCreated) {
+            await model.fill(values).save()
+        }
+
+        return model
+    }
+
+    // Writing
+
+    /** Also sets `updated_at`, like Laravel. `increment` and `decrement` go through here too. */
+    override update(values: Row): Promise<number> {
+        return super.update(this.addUpdatedAtColumn(values))
+    }
+
+    /** Adds `created_at` and `updated_at` to each row, and `updated_at` to the updated columns. */
+    override upsert(values: Row | Row[], uniqueBy: string | string[], update?: string[] | Row | null): Promise<number> {
+        const rows = [values].flat()
+
+        if (rows.length === 0) {
+            return Promise.resolve(0)
+        }
+
+        return super.upsert(this.addTimestampsToUpsertValues(rows), uniqueBy, this.addUpdatedAtToUpsertColumns(update ?? Object.keys(rows[0]!)))
+    }
+
+    override delete(): Promise<number> {
+        return super.delete()
+    }
+
+    forceDelete(): Promise<number> {
+        return super.delete()
+    }
+
+    // Order and pagination defaults from the model
+
+    override latest(column?: Column | SubQuery): this {
+        return super.latest(column ?? this.model.getCreatedAtColumn() ?? 'created_at')
+    }
+
+    override oldest(column?: Column | SubQuery): this {
+        return super.oldest(column ?? this.model.getCreatedAtColumn() ?? 'created_at')
+    }
+
+    override paginate(perPage?: PerPage, columns: Column[] = ['*'], pageName = 'page', page?: number, total?: number | (() => number | Promise<number>)): Promise<LengthAwarePaginator<T>> {
+        return super.paginate(perPage ?? this.model.getPerPage(), columns, pageName, page, total)
+    }
+
+    override simplePaginate(perPage?: number | null, columns: Column[] = ['*'], pageName = 'page', page?: number): Promise<Paginator<T>> {
+        return super.simplePaginate(perPage ?? this.model.getPerPage(), columns, pageName, page)
+    }
+
+    override cursorPaginate(perPage?: number | null, columns: Column[] = ['*'], cursorName = 'cursor', cursor?: Cursor | string | null): Promise<CursorPaginator<T>> {
+        return super.cursorPaginate(perPage ?? this.model.getPerPage(), columns, cursorName, cursor)
+    }
+
+    override chunkById(count: number, callback: (models: T[], page: number) => unknown, column?: string, alias?: string): Promise<boolean> {
+        return super.chunkById(count, callback, column ?? this.model.getKeyName(), alias)
+    }
+
+    override chunkByIdDesc(count: number, callback: (models: T[], page: number) => unknown, column?: string, alias?: string): Promise<boolean> {
+        return super.chunkByIdDesc(count, callback, column ?? this.model.getKeyName(), alias)
+    }
+
+    override eachById(callback: (model: T, index: number) => unknown, count = 1000, column?: string, alias?: string): Promise<boolean> {
+        return super.eachById(callback, count, column ?? this.model.getKeyName(), alias)
+    }
+
+    override lazyById(chunkSize = 1000, column?: string, alias?: string): AsyncGenerator<T> {
+        return super.lazyById(chunkSize, column ?? this.model.getKeyName(), alias)
+    }
+
+    override lazyByIdDesc(chunkSize = 1000, column?: string, alias?: string): AsyncGenerator<T> {
+        return super.lazyByIdDesc(chunkSize, column ?? this.model.getKeyName(), alias)
+    }
+
+    // Internals
+
+    /** Nested wheres get a builder of the same model, like Laravel's `newQueryWithoutRelationships`. */
+    protected override forNestedWhere(): QueryBuilder {
+        const query = this.model.newQueryWithoutScopes()
+
+        if (this.from !== undefined) {
+            query.fromTable(this.from)
+        }
+
+        return query as unknown as QueryBuilder
+    }
+
+    protected addWhereMap(attributes: Row): this {
+        return Object.keys(attributes).length === 0 ? this : this.addWhere(attributes)
+    }
+
+    protected addKeyWhere(id: unknown, not: boolean): this {
+        const key = this.model.getQualifiedKeyName()
+        const normalize = (value: unknown): unknown => {
+            const resolved = typeof (value as Model | null)?.getKey === 'function' ? (value as Model).getKey() : value
+
+            return this.model.getKeyType() === 'string' && resolved !== null && resolved !== undefined ? String(resolved) : resolved
+        }
+
+        if (Array.isArray(id)) {
+            return not ? this.whereNotIn(key, id.map(normalize)) : this.whereIn(key, id.map(normalize))
+        }
+
+        return this.addWhere(key, not ? '!=' : '=', normalize(id))
+    }
+
+    protected addUpdatedAtColumn(values: Row): Row {
+        const column = this.model.getUpdatedAtColumn()
+
+        if (!this.model.usesTimestamps() || column === null || column in values) {
+            return values
+        }
+
+        return { [column]: this.model.freshTimestampString(), ...values }
+    }
+
+    protected addTimestampsToUpsertValues(rows: Row[]): Row[] {
+        if (!this.model.usesTimestamps()) {
+            return rows
+        }
+
+        const timestamp = this.model.freshTimestampString()
+        const columns = [this.model.getCreatedAtColumn(), this.model.getUpdatedAtColumn()].filter(column => column !== null)
+
+        return rows.map(row => ({ ...Object.fromEntries(columns.map(column => [column, timestamp])), ...row }))
+    }
+
+    /** ⚠ Only for a list of columns; an object of new values is left as is. */
+    protected addUpdatedAtToUpsertColumns(update: string[] | Row): string[] | Row {
+        const column = this.model.getUpdatedAtColumn()
+
+        if (!this.model.usesTimestamps() || column === null || !Array.isArray(update) || update.includes(column)) {
+            return update
+        }
+
+        return [...update, column]
+    }
+
+    protected withSavepointIfNeeded<R>(callback: () => Promise<R>): Promise<R> {
+        return this.connection.transactionLevel() > 0 ? this.connection.transaction(callback) : callback()
+    }
+
+    protected modelName(): string {
+        return this.model.constructor.name
     }
 }

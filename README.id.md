@@ -1,0 +1,299 @@
+# fluent-ts
+
+[English](README.md)
+
+> [!WARNING]
+> **Pre-release (alpha).** fluent-ts masih dalam pengembangan aktif dan belum dipublikasikan. API-nya
+> bisa berubah di versi `0.x` mana pun tanpa pemberitahuan, dan sebagian fitur Eloquent belum ada (lihat
+> [Status](#status)). Jangan dipakai di production dulu.
+
+Query builder dan ORM untuk TypeScript yang bekerja seperti Eloquent di Laravel: nama method, argumen,
+nilai default, dan hasilnya sama, dengan type untuk kolom model. Berjalan di [Bun](https://bun.com)
+lebih dulu, dan mendukung SQLite, MariaDB, dan PostgreSQL.
+
+```ts
+import { DB, Model } from "fluent-ts"
+import { BunDriver } from "fluent-ts/bun"
+
+DB.addConnection(new BunDriver("sqlite://app.db"))
+
+class User extends Model {
+    static override fillable = ["name", "email"]
+
+    declare id: number
+    declare name: string
+    declare email: string
+    declare votes: number
+}
+
+const user = await User.create({ name: "Jundi", email: "jundi@example.com" })
+const top = await User.where("votes", ">", 10).orderByDesc("votes").limit(5).get()
+const page = await User.where("name", "like", "J%").paginate(15)
+```
+
+## Isi
+
+- [Status](#status)
+- [Kebutuhan](#kebutuhan)
+- [Koneksi](#koneksi)
+- [Query builder](#query-builder)
+- [Model](#model)
+- [Koleksi: KArray dan KObject](#koleksi-karray-dan-kobject)
+- [Transaksi](#transaksi)
+- [CLI](#cli)
+- [Beda dari Laravel](#beda-dari-laravel)
+- [Pengembangan](#pengembangan)
+- [Lisensi](#lisensi)
+
+## Status
+
+| Bagian | Keadaan |
+|---|---|
+| Query builder (select, where, join, union, agregat, chunk/lazy, insert, upsert, update, delete, lock, paginasi) | Selesai |
+| Inti model (find, save, create, update, delete, mass assignment, timestamps, pelacakan perubahan) | Selesai |
+| Cast, accessor dan mutator, serialisasi (`hidden`, `appends`) | Belum |
+| Relasi dan eager loading | Belum |
+| Scope, soft delete, event dan observer | Belum |
+| Schema builder, migrasi, seeder dan factory | Belum |
+
+Rencana lengkapnya ada di [notes/rencana-eloquent.md](notes/rencana-eloquent.md), dan setiap keputusan
+desain ada di [notes/decisions](notes/decisions).
+
+## Kebutuhan
+
+- **Runtime:** Bun 1.4 atau lebih baru. Inti library berbicara dengan database lewat interface `Driver`,
+  jadi runtime lain bisa ditambahkan nanti; saat ini baru ada `BunDriver` (di atas `Bun.sql`).
+- **Database:** SQLite, MariaDB, dan PostgreSQL. MySQL tersambung lewat driver dan grammar MariaDB,
+  dengan pengecualian di bagian yang berbeda, tapi **belum didukung resmi**: belum dites ke server asli.
+- **TypeScript** 7 (peer dependency).
+
+## Koneksi
+
+```ts
+import { DB } from "fluent-ts"
+import { BunDriver } from "fluent-ts/bun"
+
+// Koneksi pertama bernama "default".
+DB.addConnection(new BunDriver("postgres://user:pass@host/db"))
+
+// Koneksi lain, dengan nama dan opsi.
+DB.addConnection(new BunDriver("mariadb://user:pass@host/db"), "mariadb", { returnPlainObject: true })
+
+DB.connection("mariadb").table("users").get()
+DB.setDefaultConnection("mariadb")
+```
+
+`BunDriver` menentukan dialect dari URL (`sqlite://`, `mariadb://`, `mysql://`, `postgres://`). Untuk
+PostgreSQL, prepared statement yang di-cache dimatikan kecuali kamu mengisi `prepare` sendiri, karena
+dengan cache itu `Bun.sql` menyimpan string ke kolom `json`/`jsonb` sebagai string JSON.
+
+Opsi koneksi:
+
+| Opsi | Default | Efek |
+|---|---|---|
+| `returnPlainObject` | `false` | `true` mengembalikan array dan objek biasa, bukan `KArray` dan `KObject` (lihat [Koleksi](#koleksi-karray-dan-kobject)). Bisa ditimpa per query dengan `options()` |
+
+## Query builder
+
+`DB.table()` mengembalikan baris sebagai objek biasa. Nama method dan perilakunya mengikuti query
+builder Laravel.
+
+```ts
+const users = await DB.table("users")
+    .select("id", "name")
+    .where("votes", ">", 100)
+    .orWhere(query => query.where("name", "Ana").whereNotNull("email"))
+    .whereIn("team", ["red", "blue"])
+    .orderBy("name")
+    .get()
+
+await DB.table("users").insert({ name: "Ana", email: "ana@example.com" })
+await DB.table("users").where("id", 1).update({ votes: 1 })
+await DB.table("users").where("votes", 0).delete()
+
+const count = await DB.table("users").count()
+const emails = await DB.table("users").pluck("email")
+```
+
+Yang sudah ada: `select`, `addSelect`, `selectRaw`, `distinct`; `where` dengan closure, array, dan
+subquery, `whereNot`, `whereIn`, `whereNull`, `whereBetween`, `whereColumn`, `whereExists`, `whereDate`
+dan where tanggal lainnya, `whereLike`, `whereAny`/`whereAll`/`whereNone`, `whereJsonContains`,
+`whereJsonLength`, `whereFullText`, `whereRaw`; semua join termasuk `joinSub` dan `joinLateral`;
+`groupBy`, `having`; `orderBy`, `latest`, `inRandomOrder`, `reorder`; `limit`, `offset`, `forPage`;
+`union`; `when`, `unless`, `tap`; `get`, `first`, `firstOrFail`, `sole`, `value`, `pluck`, `find`,
+`exists`; `count`, `min`, `max`, `sum`, `avg`; `chunk`, `chunkById`, `each`, `lazy`, `lazyById`,
+`cursor`; `insert`, `insertGetId`, `insertOrIgnore`, `upsert`, `update`, `updateOrInsert`,
+`increment`, `decrement`, `delete`, `truncate`; `lockForUpdate`, `sharedLock`; `toSql`, `toRawSql`,
+`dump`, `dd`; `paginate`, `simplePaginate`, dan `cursorPaginate`, yang JSON-nya sama dengan Laravel.
+
+`where(column, operatorOrValue, value)` bekerja seperti Laravel: dengan dua argumen, argumen kedua
+adalah nilai; dengan tiga argumen, argumen kedua yang bukan operator dianggap nilai dan argumen ketiga
+diabaikan.
+
+## Model
+
+```ts
+import { Model } from "fluent-ts"
+
+class Post extends Model {
+    static override table = "blog_posts" // default: bentuk jamak snake_case dari nama class ("posts")
+    static override fillable = ["title", "body"]
+
+    declare id: number
+    declare title: string
+    declare body: string
+    declare created_at: string
+    declare updated_at: string
+}
+```
+
+Deklarasikan kolom dengan `declare`, jangan sebagai class field (`title = ""`): field akan menutupi
+nilai yang dibaca dari database.
+
+**Pengaturan** bersifat statis: `table`, `connection`, `primaryKey` (`"id"`), `keyType` (`"int"` atau
+`"string"`), `incrementing` (`true`), `perPage` (`15`), `timestamps` (`true`), `CREATED_AT` /
+`UPDATED_AT`, `dateFormat`, `fillable`, `guarded` (`["*"]`).
+
+**Query.** Semua method query builder bisa dipanggil dari class model dan mengembalikan model. `where`
+di model mengecek nama kolom dan type nilainya:
+
+```ts
+const post = await Post.find(1)                    // Post | null
+const posts = await Post.find([1, 2])              // KArray<Post>
+await Post.findOrFail(1)                           // melempar ModelNotFoundException
+await Post.where("title", "like", "%bun%").latest().first()
+await Post.firstWhere("title", "Hello")
+await Post.where("users.id", 1)                    // kolom berkualifikasi dan path JSON tidak dicek
+Post.where("nope", 1)                              // error type: kolom tidak dikenal
+```
+
+**Menyimpan dan menghapus.**
+
+```ts
+const post = new Post({ title: "Hello" })          // mass assignment, seperti Laravel
+await post.save()                                  // insert, membaca id baru, mengisi timestamps
+
+post.title = "Hello again"
+post.isDirty("title")                              // true
+await post.save()                                  // update kolom yang berubah saja
+post.wasChanged("title")                           // true
+
+await Post.create({ title: "New" })
+await Post.firstOrCreate({ title: "Unique" }, { body: "..." })
+await Post.updateOrCreate({ title: "Unique" }, { body: "changed" })
+await post.update({ body: "..." })
+await post.increment("views")
+await post.delete()
+await Post.destroy(1, 2, 3)
+```
+
+Ada juga: `firstOrNew`, `createOrFirst` (memakai savepoint di dalam transaksi), `forceFill`,
+`forceCreate`, `refresh`, `fresh`, `replicate`, `is`/`isNot`, `touch`, `getOriginal`, `getChanges`,
+`getPrevious`, `Model.on(connection)`, `Model.unguarded(fn)`, `Model.withoutTimestamps(fn)`, dan mode
+ketat dengan `Model.shouldBeStrict()`.
+
+**Mass assignment** mengikuti Laravel: tanpa `fillable`, semua atribut dijaga dan `fill`/`create`
+melempar `MassAssignmentException`.
+
+## Koleksi: KArray dan KObject
+
+Di tempat Laravel mengembalikan `Collection`, fluent-ts mengembalikan `KArray` dari
+[j-kompact](https://jsr.io/@jund-fauz/j-kompact): `get`, `all`, `find([...])`, `findMany`, `pluck`.
+`KArray` turunan `Array`, jadi `for...of`, spread, dan semua method array tetap jalan. Hasil berkunci
+(`pluck(column, key)`) berupa `KObject`. Satu baris tetap objek biasa.
+
+```ts
+const names = await User.pluck("name")             // KArray saat runtime
+const byId = await User.pluck("name", "id")        // KObject: byId[1], byId.get("1")
+JSON.stringify(byId)                               // '{"1":"Jundi"}'
+```
+
+`KArray` bukan Collection Laravel: method dengan nama yang sama bisa bekerja berbeda (`where`, `sort`,
+`cut` yang berbasis indeks 1). Lihat README j-kompact. Untuk mendapatkan array dan objek biasa, isi
+`returnPlainObject` di koneksi, atau per query:
+
+```ts
+await DB.table("users").options({ returnPlainObject: true }).get() // array biasa
+```
+
+TypeScript tidak bisa melihat opsi runtime itu, jadi beri tahu lewat file deklarasi. `bun fluent config:types`
+menuliskannya ke `src/fluent.d.ts` (`--path` untuk mengganti lokasinya):
+
+```sh
+bun fluent config:types --plain   # semua koneksi memakai returnPlainObject
+bun fluent config:types --mixed   # hanya sebagian koneksi atau query
+```
+
+```ts
+// src/fluent.d.ts, hasil --plain
+import "fluent-ts"
+
+declare module "fluent-ts" {
+    interface FluentConfig {
+        returnPlainObject: true                    // --mixed menulis boolean
+    }
+}
+```
+
+| Deklarasi | List (`CollectionResult<T>`) | Berkunci (`KeyedResult<T>`) |
+| --- | --- | --- |
+| tidak ada (default) | `KArray<T>` | `KObject<T>` |
+| `true` | `T[]` | `Record<string, T>` |
+| `boolean` | `KArray<T> \| T[]` | `KObject<T> \| Record<string, T>` |
+
+Dengan `boolean`, method array langsung bisa dipakai; untuk method KArray atau KObject, narrowing dulu:
+`if (users instanceof KArray) users.unique()`. Samakan deklarasi dengan opsinya: kalau
+`returnPlainObject: true` dipakai tanpa deklarasi, type tetap mengaku `KArray` padahal nilainya array
+biasa, dan method KArray gagal saat runtime.
+
+Mengimpor j-kompact menambah method `asKArray`, `lazyFlat`, dan `delete` ke `Array.prototype`.
+
+## Transaksi
+
+```ts
+await DB.transaction(async () => {
+    await DB.table("accounts").where("id", 1).decrement("balance", 10)
+    await DB.table("accounts").where("id", 2).increment("balance", 10)
+})
+```
+
+`transaction(fn)` melakukan commit saat `fn` selesai dan rollback saat `fn` melempar error.
+`transaction` di dalam `transaction` memakai savepoint. Transaksi hanya mencakup query yang dibuat di
+dalam `fn` (lewat async context), jadi request yang berjalan bersamaan di satu koneksi tidak pernah
+berbagi transaksi. `beginTransaction()`, `commit()`, dan `rollBack()` juga ada, dan mencakup semua query
+di koneksi itu sampai transaksinya selesai.
+
+## CLI
+
+```bash
+bun fluent make:model BlogPost                     # src/Models/BlogPost.ts, tabel "blog_posts"
+bun fluent make:model Person --table people --dir app/Models --force
+bun fluent config:types --plain                    # src/fluent.d.ts, lihat Collection
+```
+
+## Beda dari Laravel
+
+JavaScript tidak punya `__get`/`__call` yang sinkron, dan akses database selalu asinkron, jadi ada
+hal yang tidak bisa sama:
+
+- Semua yang menyentuh database mengembalikan `Promise`.
+- Pengaturan model berupa properti statis (`static fillable = [...]`), bukan properti instance.
+- Kolom yang namanya sama dengan method model (`save`, `delete`, `update`, ...) dibaca dengan
+  `getAttribute("save")`.
+- `lazy`, `lazyById`, dan `cursor` berupa async generator (`for await`); `cursor` memuat semua baris.
+- `unguarded(fn)` dan `withoutTimestamps(fn)` hanya berlaku di dalam `fn`, juga kalau `fn` async.
+- `dd()` mengakhiri proses.
+
+Setiap perbedaan dicatat di [notes/decisions](notes/decisions) beserta alasannya.
+
+## Pengembangan
+
+```bash
+bun install
+bun test                 # tes; tes MariaDB/PostgreSQL asli butuh .env.test.local (lihat .env.example)
+bunx tsc --noEmit -p .   # cek type, termasuk tests/types.ts
+```
+
+## Lisensi
+
+[MIT](LICENSE)

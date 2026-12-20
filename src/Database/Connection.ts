@@ -4,7 +4,17 @@ import type { Dialect } from "../Query/Dialect.ts"
 import { grammarFor, type Grammar } from "../Query/Grammars/index.ts"
 import type { Driver, DriverResult, DriverSession, Row } from "./Driver.ts"
 import { Expression } from "./Expression.ts"
-import { QueryException } from "./QueryException.ts"
+import { QueryException, UniqueConstraintViolationException } from "./QueryException.ts"
+
+/** Settings of a connection that are not part of the driver. */
+export type ConnectionOptions = {
+    /**
+     * Return plain arrays and objects instead of `KArray` (lists, Laravel's Collection) and `KObject`
+     * (keyed results, such as `pluck(column, key)`). A query can override it with `options()`.
+     * Default `false`.
+     */
+    returnPlainObject?: boolean
+}
 
 export type QueryExecuted = {
     sql: string
@@ -49,7 +59,7 @@ export class Connection {
     #queryLog: QueryExecuted[] = []
     #loggingQueries = false
 
-    constructor(readonly driver: Driver, readonly name = 'default') {
+    constructor(readonly driver: Driver, readonly name = 'default', readonly options: ConnectionOptions = {}) {
         this.#grammar = grammarFor(driver.dialect)
     }
 
@@ -130,7 +140,9 @@ export class Connection {
         try {
             result = await this.#session().run(this.#grammar.compilePlaceholders(query), prepared)
         } catch (error) {
-            throw new QueryException(this.name, query, prepared, error, this.#grammar.substituteBindingsIntoRawSql(query, prepared))
+            const Exception = this.isUniqueConstraintError(error) ? UniqueConstraintViolationException : QueryException
+
+            throw new Exception(this.name, query, prepared, error, this.#grammar.substituteBindingsIntoRawSql(query, prepared))
         }
 
         this.#logQuery(query, prepared, start)
@@ -225,6 +237,21 @@ export class Connection {
 
     transactionLevel(): number {
         return this.#current()?.level ?? 0
+    }
+
+    /** Laravel's `isUniqueConstraintError`, per driver: the error a duplicate key raises. */
+    isUniqueConstraintError(error: unknown): boolean {
+        const { code, errno, message } = (error ?? {}) as { code?: unknown; errno?: unknown; message?: unknown }
+        const text = String(message ?? '')
+
+        switch (this.getDriverName()) {
+            case 'sqlite':
+                return /UNIQUE constraint failed|PRIMARY KEY must be unique|columns? .* (is|are) not unique/i.test(text)
+            case 'pgsql':
+                return code === '23505' || errno === '23505' || /duplicate key value violates unique constraint/i.test(text)
+            default:
+                return errno === 1062 || code === 'ER_DUP_ENTRY' || /Duplicate entry .+ for key/i.test(text)
+        }
     }
 
     causedByConcurrencyError(error: unknown): boolean {

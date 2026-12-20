@@ -1,6 +1,6 @@
 import type { Row } from "../../Database/Driver.ts"
 import { Expression } from "../../Database/Expression.ts"
-import type { Builder, DateWhereType, Where } from "../Builder.ts"
+import type { AnyBuilder as Builder, DateWhereType, Where } from "../Builder.ts"
 import { Grammar, type CompiledStatement } from "./Grammar.ts"
 
 type WhereOf<T extends Where['type']> = Extract<Where, { type: T }>

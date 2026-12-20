@@ -1,12 +1,13 @@
-export { Connection, type QueryExecuted } from "./Database/Connection.ts"
+export { Connection, type ConnectionOptions, type QueryExecuted } from "./Database/Connection.ts"
 export { DatabaseManager, DB } from "./Database/DatabaseManager.ts"
 export type { Driver, DriverResult, DriverSession, Row } from "./Database/Driver.ts"
 export { Expression } from "./Database/Expression.ts"
-export { QueryException } from "./Database/QueryException.ts"
-export { Builder, type WhereArgs } from "./Eloquent/Builder.ts"
-export { Model, type Attributes, type ModelStatic } from "./Eloquent/Model.ts"
+export { QueryException, UniqueConstraintViolationException } from "./Database/QueryException.ts"
+export { Builder, type ModelWhereArgs, type QualifiedColumn, type WhereArgs } from "./Eloquent/Builder.ts"
+export { MassAssignmentException, MissingAttributeException, ModelNotFoundException } from "./Eloquent/Exceptions.ts"
+export { Model, type Attributes, type ForwardedStatics, type ModelStatic } from "./Eloquent/Model.ts"
 export {
-    Builder as QueryBuilder, JoinClause, operators,
+    Builder as QueryBuilder, JoinClause, operators, type AnyBuilder, type CollectionResult, type FluentConfig, type KeyedResult, type OperatorArgs, type QueryWhereArgs, type WhereValue,
     type Aggregate, type BindingType, type Bool, type Column, type FulltextOptions, type Having, type Operator, type Order,
     type SubQuery, type Where, type WhereMap,
 } from "./Query/Builder.ts"

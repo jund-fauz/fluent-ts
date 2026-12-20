@@ -26,5 +26,7 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noPropertyAccessFromIndexSignature": false
-  }
+  },
+  // Each file there declares FluentConfig differently, so each has its own tsconfig (see CLAUDE.md).
+  "exclude": ["node_modules", "tests/types-config"]
 }

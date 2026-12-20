@@ -11,3 +11,11 @@ export class QueryException extends Error {
         this.name = 'QueryException'
     }
 }
+
+/** Laravel's `UniqueConstraintViolationException`: a query broke a unique index or primary key. */
+export class UniqueConstraintViolationException extends QueryException {
+    constructor(...args: ConstructorParameters<typeof QueryException>) {
+        super(...args)
+        this.name = 'UniqueConstraintViolationException'
+    }
+}

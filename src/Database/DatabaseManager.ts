@@ -1,5 +1,5 @@
 import type { Builder as QueryBuilder } from "../Query/Builder.ts"
-import { Connection, type QueryExecuted } from "./Connection.ts"
+import { Connection, type ConnectionOptions, type QueryExecuted } from "./Connection.ts"
 import type { Driver, Row } from "./Driver.ts"
 import { Expression } from "./Expression.ts"
 
@@ -9,8 +9,8 @@ export class DatabaseManager {
     #default = 'default'
 
     /** Like Laravel's Capsule `addConnection($config, $name)`, with a runtime driver instead of a config array. */
-    addConnection(driver: Driver, name = 'default'): Connection {
-        const connection = new Connection(driver, name)
+    addConnection(driver: Driver, name = 'default', options: ConnectionOptions = {}): Connection {
+        const connection = new Connection(driver, name, options)
         this.#connections.set(name, connection)
 
         return connection

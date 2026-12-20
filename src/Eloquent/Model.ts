@@ -1,21 +1,30 @@
+import { AsyncLocalStorage } from "node:async_hooks"
 import { DB, type DatabaseManager } from "../Database/DatabaseManager.ts"
 import type { Connection } from "../Database/Connection.ts"
 import type { Row } from "../Database/Driver.ts"
+import type { CollectionResult, Column, KeyedResult } from "../Query/Builder.ts"
+import { formatDate } from "../Support/Date.ts"
 import { Str } from "../Support/Str.ts"
 import { Builder } from "./Builder.ts"
-import type { WhereArgs } from "./Builder.ts"
+import { MassAssignmentException, MissingAttributeException } from "./Exceptions.ts"
 
+/** A model class: what static methods need from `this`. */
 export interface ModelStatic<T extends Model> {
-    new (): T
+    new (attributes?: Row): T
     readonly name: string
-    getTable(): string
-    getConnection(): Connection
 }
 
 /** The columns of a model: its properties, without methods and without `Model`'s own members. */
 export type Attributes<T> = {
     [K in keyof T as K extends keyof Model ? never : T[K] extends (...args: any[]) => any ? never : K]: T[K]
 }
+
+/** Per-instance settings kept under symbols, so they never collide with a column. */
+const CONNECTION = Symbol('connection')
+const TABLE = Symbol('table')
+
+/** Keys JavaScript itself probes on any object (`await`, test matchers); never attributes. */
+const protocolKeys = new Set(['then', 'asymmetricMatch', 'nodeType', '$$typeof', 'toBSON'])
 
 /**
  * Columns live in `attributes`, as in Eloquent; `user.name` reads and writes them through a Proxy.
@@ -26,6 +35,10 @@ const attributeAccess: ProxyHandler<Model> = {
     get(target, key, receiver) {
         if (typeof key === 'symbol' || key in target) {
             return Reflect.get(target, key, receiver)
+        }
+
+        if (protocolKeys.has(key)) {
+            return undefined
         }
 
         return target.getAttribute(key)
@@ -56,24 +69,79 @@ const attributeAccess: ProxyHandler<Model> = {
     },
 }
 
-/** Laravel's Eloquent `Model`. */
-export abstract class Model {
+/** Settings that `unguarded` and `withoutTimestamps` scope to one async call, so parallel requests never share them. */
+type Scope = { unguarded?: boolean; ignoreTimestampsOn?: Function[] }
+
+const scope = new AsyncLocalStorage<Scope>()
+
+/** Runs `callback` with `settings` added to the current scope; works for sync and async callbacks. */
+const withScope = <R>(settings: Scope, callback: () => R): R => scope.run({ ...scope.getStore(), ...settings }, callback)
+
+const isNumeric = (value: unknown): boolean =>
+    typeof value === 'number' || typeof value === 'bigint' || (typeof value === 'string' && value.trim() !== '' && !Number.isNaN(Number(value)))
+
+/** Laravel's Eloquent `Model` (exported as `Model`, with the forwarded statics). Settings Laravel keeps in instance properties are static here (decision 0010). */
+abstract class BaseModel {
     /** The table; by default the snake_case plural of the class name, like Laravel. */
     static table?: string
 
     /** The connection name; by default `DB`'s default connection. */
     static connection?: string
 
+    static primaryKey = 'id'
+
+    /** `'int'` or `'string'`; string keys are compared as strings. */
+    static keyType: 'int' | 'string' = 'int'
+
+    /** Whether the key is auto-incrementing: then `save()` reads the new id back. */
+    static incrementing = true
+
+    /** The default page size of `paginate`. */
+    static perPage = 15
+
+    /** Whether `created_at` and `updated_at` are maintained. */
+    static timestamps = true
+
+    static CREATED_AT: string | null = 'created_at'
+    static UPDATED_AT: string | null = 'updated_at'
+
+    /** How dates are written (PHP `date` tokens); by default the grammar's `Y-m-d H:i:s`. */
+    static dateFormat?: string
+
+    /** Attributes `fill` and `create` accept. */
+    static fillable: string[] = []
+
+    /** Attributes `fill` refuses; `['*']` (the default) refuses all unless `fillable` lists them. */
+    static guarded: string[] = ['*']
+
     /** Where models get their connections from (Laravel's connection resolver). */
     static resolver: DatabaseManager = DB
 
+    static #unguarded = false
+    static #preventLazyLoading = false
+    static #preventSilentlyDiscardingAttributes = false
+    static #preventAccessingMissingAttributes = false
+
     attributes: Row = {}
     original: Row = {}
+    changes: Row = {}
+    previous: Row = {}
     exists = false
+    wasRecentlyCreated = false
 
-    constructor() {
-        return new Proxy(this, attributeAccess)
+    declare [CONNECTION]?: string
+    declare [TABLE]?: string
+
+    /** Like Laravel, `new User({ ... })` fills the model through mass assignment. */
+    constructor(attributes: Row = {}) {
+        const model = new Proxy(this, attributeAccess)
+        model.syncOriginal()
+        model.fill(attributes)
+
+        return model
     }
+
+    // Static settings
 
     static getTable(): string {
         return this.table ?? Str.snake(Str.pluralStudly(this.name))
@@ -87,21 +155,325 @@ export abstract class Model {
         return this.resolver.connection(this.connection)
     }
 
+    /** Lets `fill` accept every attribute, until `reguard()`. */
+    static unguard(state = true): void {
+        BaseModel.#unguarded = state
+    }
+
+    static reguard(): void {
+        BaseModel.#unguarded = false
+    }
+
+    static isUnguarded(): boolean {
+        return BaseModel.#unguarded || scope.getStore()?.unguarded === true
+    }
+
+    /** Runs `callback` without mass assignment checks; scoped to that call, also when it is async. */
+    static unguarded<R>(callback: () => R): R {
+        return withScope({ unguarded: true }, callback)
+    }
+
+    /** Runs `callback` without touching timestamps of this model class (and its subclasses). */
+    static withoutTimestamps<R>(callback: () => R): R {
+        return BaseModel.withoutTimestampsOn([this], callback)
+    }
+
+    static withoutTimestampsOn<R>(models: Function[], callback: () => R): R {
+        return withScope({ ignoreTimestampsOn: [...(scope.getStore()?.ignoreTimestampsOn ?? []), ...models] }, callback)
+    }
+
+    static isIgnoringTimestamps(model: Function = this): boolean {
+        return (scope.getStore()?.ignoreTimestampsOn ?? []).some(ignored => model === ignored || model.prototype instanceof ignored)
+    }
+
+    /** Laravel's `shouldBeStrict`: prevents lazy loading, silently discarded attributes and missing attributes. */
+    static shouldBeStrict(value = true): void {
+        BaseModel.preventLazyLoading(value)
+        BaseModel.preventSilentlyDiscardingAttributes(value)
+        BaseModel.preventAccessingMissingAttributes(value)
+    }
+
+    /** ⚠ Stored for phase 5 (relations); nothing is lazily loaded yet. */
+    static preventLazyLoading(value = true): void {
+        BaseModel.#preventLazyLoading = value
+    }
+
+    static preventSilentlyDiscardingAttributes(value = true): void {
+        BaseModel.#preventSilentlyDiscardingAttributes = value
+    }
+
+    static preventAccessingMissingAttributes(value = true): void {
+        BaseModel.#preventAccessingMissingAttributes = value
+    }
+
+    static preventsLazyLoading(): boolean {
+        return BaseModel.#preventLazyLoading
+    }
+
+    static preventsSilentlyDiscardingAttributes(): boolean {
+        return BaseModel.#preventSilentlyDiscardingAttributes
+    }
+
+    static preventsAccessingMissingAttributes(): boolean {
+        return BaseModel.#preventAccessingMissingAttributes
+    }
+
+    // Static queries. Laravel's `__callStatic` forwards any method to a new query; here every public
+    // method of the model builder is forwarded too (see `ForwardedStatics` below). The ones declared
+    // here have overloads or type parameters a forwarded signature would lose.
+
     static query<T extends Model>(this: ModelStatic<T>): Builder<T> {
-        return new Builder<T>(this.getConnection().table(this.getTable()), this)
+        return new this().newQuery() as Builder<T>
     }
 
-    static where<T extends Model>(this: ModelStatic<T>, ...args: WhereArgs<Attributes<T>>): Builder<T> {
-        return new Builder<T>(this.getConnection().table(this.getTable()), this).where(...args)
+    /** A query on another connection. */
+    static on<T extends Model>(this: ModelStatic<T>, connection?: string): Builder<T> {
+        return new this().setConnection(connection).newQuery() as Builder<T>
     }
 
-    static all<T extends Model>(this: ModelStatic<T>): Promise<T[]> {
-        return new Builder<T>(this.getConnection().table(this.getTable()), this).get()
+    static all<T extends Model>(this: ModelStatic<T>, columns: Column[] = ['*']): Promise<CollectionResult<T>> {
+        return query(this).get(columns)
     }
 
-    /** Laravel returns `null` for a missing attribute. */
+    static find<T extends Model>(this: ModelStatic<T>, id: unknown[], columns?: Column[]): Promise<CollectionResult<T>>
+    static find<T extends Model>(this: ModelStatic<T>, id: unknown, columns?: Column[]): Promise<T | null>
+    static find<T extends Model>(this: ModelStatic<T>, id: unknown, columns?: Column[]): Promise<T | CollectionResult<T> | null> {
+        return query(this).find(id, columns)
+    }
+
+    static findOrFail<T extends Model>(this: ModelStatic<T>, id: unknown[], columns?: Column[]): Promise<CollectionResult<T>>
+    static findOrFail<T extends Model>(this: ModelStatic<T>, id: unknown, columns?: Column[]): Promise<T>
+    static findOrFail<T extends Model>(this: ModelStatic<T>, id: unknown, columns?: Column[]): Promise<T | CollectionResult<T>> {
+        return query(this).findOrFail(id, columns)
+    }
+
+    static findOr<T extends Model, U>(this: ModelStatic<T>, id: unknown, columns: Column[] | (() => U), callback?: () => U): Promise<T | U> {
+        return query(this).findOr(id, columns, callback)
+    }
+
+    static firstOr<T extends Model, U>(this: ModelStatic<T>, columns: Column[] | (() => U), callback?: () => U): Promise<T | U> {
+        return query(this).firstOr(columns, callback)
+    }
+
+    static pluck<T extends Model>(this: ModelStatic<T>, column: string): Promise<CollectionResult<unknown>>
+    static pluck<T extends Model>(this: ModelStatic<T>, column: string, key: string): Promise<KeyedResult<unknown>>
+    static pluck<T extends Model>(this: ModelStatic<T>, column: string, key?: string): Promise<CollectionResult<unknown> | KeyedResult<unknown>> {
+        return key === undefined ? query(this).pluck(column) : query(this).pluck(column, key)
+    }
+
+    static when<T extends Model, V>(this: ModelStatic<T>, value: V | (() => V), callback: (query: Builder<T>, value: V) => unknown, fallback?: (query: Builder<T>, value: V) => unknown): Builder<T> {
+        return query(this).when(value, callback, fallback)
+    }
+
+    static unless<T extends Model, V>(this: ModelStatic<T>, value: V | (() => V), callback: (query: Builder<T>, value: V) => unknown, fallback?: (query: Builder<T>, value: V) => unknown): Builder<T> {
+        return query(this).unless(value, callback, fallback)
+    }
+
+    /** Deletes models by key, one by one like Laravel, and returns how many were deleted. */
+    static async destroy<T extends Model>(this: ModelStatic<T>, ...ids: unknown[]): Promise<number> {
+        const keys = ids.flat()
+
+        if (keys.length === 0) {
+            return 0
+        }
+
+        let count = 0
+
+        for (const model of await query(this).whereKey(keys).get()) {
+            if (await model.delete()) {
+                count++
+            }
+        }
+
+        return count
+    }
+
+    // Settings
+
+    getTable(): string {
+        return this[TABLE] ?? this.modelClass().getTable()
+    }
+
+    setTable(table: string): this {
+        this[TABLE] = table
+
+        return this
+    }
+
+    getConnectionName(): string | undefined {
+        return this[CONNECTION] ?? this.modelClass().getConnectionName()
+    }
+
+    setConnection(name: string | undefined): this {
+        this[CONNECTION] = name
+
+        return this
+    }
+
+    getConnection(): Connection {
+        return this.modelClass().resolver.connection(this.getConnectionName())
+    }
+
+    getKeyName(): string {
+        return this.modelClass().primaryKey
+    }
+
+    getKeyType(): 'int' | 'string' {
+        return this.modelClass().keyType
+    }
+
+    getIncrementing(): boolean {
+        return this.modelClass().incrementing
+    }
+
+    getKey(): unknown {
+        return this.getAttribute(this.getKeyName())
+    }
+
+    getQualifiedKeyName(): string {
+        return this.qualifyColumn(this.getKeyName())
+    }
+
+    qualifyColumn(column: string): string {
+        return column.includes('.') ? column : `${this.getTable()}.${column}`
+    }
+
+    /** Laravel's default foreign key: `user_id` for `User`. */
+    getForeignKey(): string {
+        return `${Str.snake(this.constructor.name)}_${this.getKeyName()}`
+    }
+
+    getPerPage(): number {
+        return this.modelClass().perPage
+    }
+
+    getFillable(): string[] {
+        return this.modelClass().fillable
+    }
+
+    getGuarded(): string[] {
+        return this.modelClass().guarded
+    }
+
+    // Queries
+
+    newQuery(): Builder<this> {
+        return this.newModelQuery()
+    }
+
+    /** ⚠ Same as `newQuery` until global scopes (phase 6). */
+    newModelQuery(): Builder<this> {
+        return new Builder(this.getConnection(), this)
+    }
+
+    newQueryWithoutScopes(): Builder<this> {
+        return this.newModelQuery()
+    }
+
+    /** A new model of the same class, connection and table. */
+    newInstance(attributes: Row = {}, exists = false): this {
+        const model = new (this.constructor as new () => this)()
+        model.exists = exists
+        model.setConnection(this[CONNECTION])
+        model[TABLE] = this[TABLE]
+
+        return model.fill(attributes)
+    }
+
+    /** Laravel's `newFromBuilder`: a model for a row that exists in the database. */
+    newFromBuilder(attributes: Row, connection?: string): this {
+        const model = this.newInstance({}, true)
+        model.setRawAttributes(attributes, true)
+        model.setConnection(connection ?? this.getConnectionName())
+
+        return model
+    }
+
+    // Mass assignment
+
+    /** Sets the fillable attributes; throws `MassAssignmentException` like Laravel when nothing is fillable. */
+    fill(attributes: Row): this {
+        const totallyGuarded = this.totallyGuarded()
+        const fillable = this.fillableFromArray(attributes)
+
+        for (const [key, value] of Object.entries(fillable)) {
+            if (this.isFillable(key)) {
+                this.setAttribute(key, value)
+            } else if (totallyGuarded || BaseModel.preventsSilentlyDiscardingAttributes()) {
+                throw new MassAssignmentException(`Add [${key}] to fillable property to allow mass assignment on [${this.constructor.name}].`)
+            }
+        }
+
+        const discarded = Object.keys(attributes).filter(key => !(key in fillable))
+
+        if (discarded.length > 0 && BaseModel.preventsSilentlyDiscardingAttributes()) {
+            throw new MassAssignmentException(`Add fillable property [${discarded.join(', ')}] to allow mass assignment on [${this.constructor.name}].`)
+        }
+
+        return this
+    }
+
+    /** Sets attributes without mass assignment checks. */
+    forceFill(attributes: Row): this {
+        for (const [key, value] of Object.entries(attributes)) {
+            this.setAttribute(key, value)
+        }
+
+        return this
+    }
+
+    isFillable(key: string): boolean {
+        if (BaseModel.isUnguarded() || this.getFillable().includes(key)) {
+            return true
+        }
+
+        if (this.isGuarded(key)) {
+            return false
+        }
+
+        return this.getFillable().length === 0 && !key.includes('.') && !key.startsWith('_')
+    }
+
+    /** ⚠ Laravel also guards columns missing from the table (a schema query); not done here. */
+    isGuarded(key: string): boolean {
+        const guarded = this.getGuarded()
+
+        if (guarded.length === 0) {
+            return false
+        }
+
+        return (guarded.length === 1 && guarded[0] === '*') || guarded.some(column => column.toLowerCase() === key.toLowerCase())
+    }
+
+    totallyGuarded(): boolean {
+        const guarded = this.getGuarded()
+
+        return this.getFillable().length === 0 && guarded.length === 1 && guarded[0] === '*'
+    }
+
+    protected fillableFromArray(attributes: Row): Row {
+        const fillable = this.getFillable()
+
+        if (fillable.length > 0 && !BaseModel.isUnguarded()) {
+            return Object.fromEntries(Object.entries(attributes).filter(([key]) => fillable.includes(key)))
+        }
+
+        return attributes
+    }
+
+    // Attributes
+
+    /** Laravel returns `null` for a missing attribute (or throws in strict mode). */
     getAttribute(key: string): unknown {
-        return key in this.attributes ? this.attributes[key] : null
+        if (key in this.attributes) {
+            return this.attributes[key]
+        }
+
+        if (this.exists && !this.wasRecentlyCreated && BaseModel.preventsAccessingMissingAttributes()) {
+            throw new MissingAttributeException(this.constructor.name, key)
+        }
+
+        return null
     }
 
     setAttribute(key: string, value: unknown): this {
@@ -124,14 +496,26 @@ export abstract class Model {
         return this
     }
 
+    /** The given attributes, missing ones as `null`. */
+    only(...keys: (string | string[])[]): Row {
+        return Object.fromEntries(keys.flat().map(key => [key, this.getAttribute(key)]))
+    }
+
     getOriginal(): Row
-    getOriginal(key: string): unknown
-    getOriginal(key?: string): unknown {
+    getOriginal(key: string, fallback?: unknown): unknown
+    getOriginal(key?: string, fallback: unknown = null): unknown {
         if (key === undefined) {
             return { ...this.original }
         }
 
-        return key in this.original ? this.original[key] : null
+        return key in this.original ? this.original[key] : fallback
+    }
+
+    /** ⚠ Same as `getOriginal` until casts (phase 3). */
+    getRawOriginal(): Row
+    getRawOriginal(key: string, fallback?: unknown): unknown
+    getRawOriginal(key?: string, fallback: unknown = null): unknown {
+        return key === undefined ? this.getOriginal() : this.getOriginal(key, fallback)
     }
 
     syncOriginal(): this {
@@ -140,11 +524,30 @@ export abstract class Model {
         return this
     }
 
+    syncOriginalAttribute(attribute: string): this {
+        return this.syncOriginalAttributes(attribute)
+    }
+
+    syncOriginalAttributes(...attributes: (string | string[])[]): this {
+        for (const key of attributes.flat()) {
+            this.original[key] = this.attributes[key]
+        }
+
+        return this
+    }
+
+    syncChanges(): this {
+        this.changes = this.getDirty()
+        this.previous = Object.fromEntries(Object.keys(this.changes).filter(key => key in this.original).map(key => [key, this.original[key]]))
+
+        return this
+    }
+
     getDirty(): Row {
         const dirty: Row = {}
 
         for (const [key, value] of Object.entries(this.attributes)) {
-            if (!(key in this.original) || !Object.is(this.original[key], value)) {
+            if (!this.originalIsEquivalent(key)) {
                 dirty[key] = value
             }
         }
@@ -152,26 +555,399 @@ export abstract class Model {
         return dirty
     }
 
-    isDirty(attributes?: string | string[]): boolean {
-        const dirty = Object.keys(this.getDirty())
+    getChanges(): Row {
+        return { ...this.changes }
+    }
 
-        if (attributes === undefined) {
-            return dirty.length > 0
+    /** The values the last `save()` replaced. */
+    getPrevious(): Row {
+        return { ...this.previous }
+    }
+
+    isDirty(...attributes: (string | string[])[]): boolean {
+        return hasChanges(this.getDirty(), attributes.flat())
+    }
+
+    isClean(...attributes: (string | string[])[]): boolean {
+        return !this.isDirty(...attributes)
+    }
+
+    wasChanged(...attributes: (string | string[])[]): boolean {
+        return hasChanges(this.changes, attributes.flat())
+    }
+
+    /** Laravel's comparison: the same value, or numbers with the same text; dates by time. */
+    originalIsEquivalent(key: string): boolean {
+        if (!(key in this.original)) {
+            return false
         }
 
-        return [attributes].flat().some(key => dirty.includes(key))
+        const value = this.attributes[key]
+        const original = this.original[key]
+
+        if (value === original) {
+            return true
+        }
+
+        if (value === null || value === undefined || original === null || original === undefined) {
+            return false
+        }
+
+        if (value instanceof Date && original instanceof Date) {
+            return value.getTime() === original.getTime()
+        }
+
+        return isNumeric(value) && isNumeric(original) && String(value) === String(original)
     }
 
-    isClean(attributes?: string | string[]): boolean {
-        return !this.isDirty(attributes)
+    // Saving
+
+    /** Inserts or updates the model. Resolves `true` like Laravel (events can cancel it from phase 7). */
+    async save(_options: { touch?: boolean } = {}): Promise<boolean> {
+        const query = this.newModelQuery()
+        let saved: boolean
+
+        if (this.exists) {
+            saved = this.isDirty() ? await this.performUpdate(query) : true
+        } else {
+            saved = await this.performInsert(query)
+        }
+
+        if (saved) {
+            this.syncOriginal()
+        }
+
+        return saved
     }
 
-    /** Laravel's `newFromBuilder`: a model for a row that exists in the database. */
-    newFromBuilder(attributes: Row): this {
-        const model = new (this.constructor as new () => this)()
-        model.setRawAttributes(attributes, true)
-        model.exists = true
+    /** ⚠ Events come in phase 7; until then the same as `save`. */
+    saveQuietly(options: { touch?: boolean } = {}): Promise<boolean> {
+        return this.save(options)
+    }
+
+    /** `save` in a transaction. */
+    saveOrFail(options: { touch?: boolean } = {}): Promise<boolean> {
+        return this.getConnection().transaction(() => this.save(options))
+    }
+
+    /** ⚠ Relations come in phase 5; until then the same as `save`. */
+    push(): Promise<boolean> {
+        return this.save()
+    }
+
+    async update(attributes: Row = {}, options: { touch?: boolean } = {}): Promise<boolean> {
+        if (!this.exists) {
+            return false
+        }
+
+        return this.fill(attributes).save(options)
+    }
+
+    updateQuietly(attributes: Row = {}, options: { touch?: boolean } = {}): Promise<boolean> {
+        return this.update(attributes, options)
+    }
+
+    async updateOrFail(attributes: Row = {}, options: { touch?: boolean } = {}): Promise<boolean> {
+        if (!this.exists) {
+            return false
+        }
+
+        return this.fill(attributes).saveOrFail(options)
+    }
+
+    increment(column: string, amount = 1, extra: Row = {}): Promise<number> {
+        return this.incrementOrDecrement(column, amount, extra, 'increment')
+    }
+
+    decrement(column: string, amount = 1, extra: Row = {}): Promise<number> {
+        return this.incrementOrDecrement(column, amount, extra, 'decrement')
+    }
+
+    // Deleting
+
+    /** Resolves `null` for a model that does not exist, like Laravel. */
+    async delete(): Promise<boolean | null> {
+        if (!this.exists) {
+            return null
+        }
+
+        await this.setKeysForSaveQuery(this.newModelQuery()).delete()
+        this.exists = false
+
+        return true
+    }
+
+    deleteQuietly(): Promise<boolean | null> {
+        return this.delete()
+    }
+
+    async deleteOrFail(): Promise<boolean | null> {
+        if (!this.exists) {
+            return false
+        }
+
+        return this.getConnection().transaction(() => this.delete())
+    }
+
+    /** ⚠ Soft deletes come in phase 6; until then the same as `delete`. */
+    forceDelete(): Promise<boolean | null> {
+        return this.delete()
+    }
+
+    // Timestamps
+
+    usesTimestamps(): boolean {
+        return this.modelClass().timestamps && !BaseModel.isIgnoringTimestamps(this.constructor)
+    }
+
+    getCreatedAtColumn(): string | null {
+        return this.modelClass().CREATED_AT
+    }
+
+    getUpdatedAtColumn(): string | null {
+        return this.modelClass().UPDATED_AT
+    }
+
+    getDateFormat(): string {
+        return this.modelClass().dateFormat ?? this.getConnection().getQueryGrammar().getDateFormat()
+    }
+
+    freshTimestamp(): Date {
+        return new Date()
+    }
+
+    freshTimestampString(): string {
+        return this.fromDateTime(this.freshTimestamp())
+    }
+
+    /** A date as the database stores it, in `dateFormat` (UTC). Other values are returned as they are. */
+    fromDateTime(value: Date): string
+    fromDateTime<V>(value: V): V | string
+    fromDateTime(value: unknown): unknown {
+        return value instanceof Date ? formatDate(value, this.getDateFormat()) : value
+    }
+
+    setCreatedAt(value: unknown): this {
+        return this.setAttribute(this.getCreatedAtColumn()!, value)
+    }
+
+    setUpdatedAt(value: unknown): this {
+        return this.setAttribute(this.getUpdatedAtColumn()!, value)
+    }
+
+    updateTimestamps(): this {
+        const time = this.freshTimestampString()
+        const updatedAt = this.getUpdatedAtColumn()
+        const createdAt = this.getCreatedAtColumn()
+
+        if (updatedAt !== null && !this.isDirty(updatedAt)) {
+            this.setUpdatedAt(time)
+        }
+
+        if (!this.exists && createdAt !== null && !this.isDirty(createdAt)) {
+            this.setCreatedAt(time)
+        }
+
+        return this
+    }
+
+    /** Sets `updated_at` (or `attribute`) to now and saves. */
+    async touch(attribute?: string): Promise<boolean> {
+        if (attribute !== undefined) {
+            this.setAttribute(attribute, this.freshTimestampString())
+
+            return this.save()
+        }
+
+        if (!this.usesTimestamps()) {
+            return false
+        }
+
+        this.updateTimestamps()
+
+        return this.save()
+    }
+
+    // Other
+
+    /** Reloads the attributes from the database. */
+    async refresh(): Promise<this> {
+        if (!this.exists) {
+            return this
+        }
+
+        const fresh = await this.setKeysForSelectQuery(this.newQueryWithoutScopes()).firstOrFail()
+        this.setRawAttributes(fresh.attributes, true)
+
+        return this
+    }
+
+    /** A new instance of this model from the database, or `null` when it is gone. */
+    async fresh(): Promise<this | null> {
+        if (!this.exists) {
+            return null
+        }
+
+        return this.setKeysForSelectQuery(this.newQueryWithoutScopes()).first()
+    }
+
+    /** An unsaved copy without the key and timestamps (and without `except`). */
+    replicate(except: string[] = []): this {
+        const skip = [this.getKeyName(), this.getCreatedAtColumn(), this.getUpdatedAtColumn(), ...except]
+        const model = this.newInstance()
+        model.setRawAttributes(Object.fromEntries(Object.entries(this.attributes).filter(([key]) => !skip.includes(key))))
 
         return model
     }
+
+    /** The same row: same key, table and connection. */
+    is(model: Model | null | undefined): boolean {
+        return model !== null && model !== undefined
+            && this.getKey() === model.getKey()
+            && this.getTable() === model.getTable()
+            && this.getConnectionName() === model.getConnectionName()
+    }
+
+    isNot(model: Model | null | undefined): boolean {
+        return !this.is(model)
+    }
+
+    /** ⚠ The attributes as they are; `hidden`, casts and appends come in phase 3. */
+    toArray(): Row {
+        return this.getAttributes()
+    }
+
+    toJSON(): Row {
+        return this.toArray()
+    }
+
+    // Internals
+
+    protected modelClass(): typeof BaseModel {
+        return this.constructor as typeof BaseModel
+    }
+
+    protected async performInsert(query: Builder<this>): Promise<boolean> {
+        if (this.usesTimestamps()) {
+            this.updateTimestamps()
+        }
+
+        const attributes = this.getAttributes()
+
+        if (this.getIncrementing()) {
+            const keyName = this.getKeyName()
+            this.setAttribute(keyName, await query.insertGetId(attributes, keyName))
+        } else {
+            if (Object.keys(attributes).length === 0) {
+                return true
+            }
+
+            await query.insert(attributes)
+        }
+
+        this.exists = true
+        this.wasRecentlyCreated = true
+
+        return true
+    }
+
+    protected async performUpdate(query: Builder<this>): Promise<boolean> {
+        if (this.usesTimestamps()) {
+            this.updateTimestamps()
+        }
+
+        const dirty = this.getDirty()
+
+        if (Object.keys(dirty).length > 0) {
+            await this.setKeysForSaveQuery(query).update(dirty)
+            this.syncChanges()
+        }
+
+        return true
+    }
+
+    protected setKeysForSaveQuery(query: Builder<this>): Builder<this> {
+        return query.whereKey(this.getKeyForSaveQuery())
+    }
+
+    protected setKeysForSelectQuery(query: Builder<this>): Builder<this> {
+        return query.whereKey(this.getKeyForSaveQuery())
+    }
+
+    /** The key as it was loaded, so changing the key and saving updates the right row. */
+    protected getKeyForSaveQuery(): unknown {
+        const key = this.getKeyName()
+
+        return key in this.original ? this.original[key] : this.getKey()
+    }
+
+    protected async incrementOrDecrement(column: string, amount: number, extra: Row, method: 'increment' | 'decrement'): Promise<number> {
+        const query = this.newModelQuery()
+
+        if (!this.exists) {
+            return query[method](column, amount, extra)
+        }
+
+        this.setAttribute(column, Number(this.getAttribute(column) ?? 0) + (method === 'increment' ? amount : -amount))
+        this.forceFill(extra)
+
+        const affected = await this.setKeysForSaveQuery(query)[method](column, amount, extra)
+        this.syncChanges()
+        this.syncOriginalAttribute(column)
+
+        return affected
+    }
 }
+
+function query<T extends Model>(model: ModelStatic<T>): Builder<T> {
+    return new model().newQuery() as Builder<T>
+}
+
+function hasChanges(changes: Row, attributes: string[]): boolean {
+    return attributes.length === 0 ? Object.keys(changes).length > 0 : attributes.some(key => key in changes)
+}
+
+type MethodKeys<O> = { [K in keyof O]-?: O[K] extends (...args: any[]) => any ? K : never }[keyof O] & string
+type ArgsOf<O, K> = K extends keyof O ? O[K] extends (...args: infer A) => any ? A : never : never
+type ResultOf<O, K> = K extends keyof O ? O[K] extends (...args: any[]) => infer R ? R : never : never
+
+/** Builder methods forwarded as statics: every public one, except names `Model` itself has (static or instance). */
+type ForwardedKeys = Exclude<MethodKeys<Builder<BaseModel>>, keyof typeof BaseModel | keyof BaseModel | 'constructor'>
+
+/** `User.orderBy(...)` is `User.query().orderBy(...)`, with the builder's argument and result types for `User`. */
+export type ForwardedStatics = {
+    [K in ForwardedKeys]: <T extends BaseModel>(this: ModelStatic<T>, ...args: ArgsOf<Builder<T>, K>) => ResultOf<Builder<T>, K>
+}
+
+/** Names of public methods of the model builder and its query builder, found at runtime. */
+function builderMethods(): string[] {
+    const names = new Set<string>()
+
+    for (let proto = Builder.prototype; proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
+        for (const name of Object.getOwnPropertyNames(proto)) {
+            if (typeof Object.getOwnPropertyDescriptor(proto, name)?.value === 'function') {
+                names.add(name)
+            }
+        }
+    }
+
+    const own = new Set([...Object.getOwnPropertyNames(BaseModel), ...Object.getOwnPropertyNames(BaseModel.prototype)])
+
+    return [...names].filter(name => !own.has(name) && name !== 'constructor')
+}
+
+for (const name of builderMethods()) {
+    Object.defineProperty(BaseModel, name, {
+        configurable: true,
+        writable: true,
+        value(this: ModelStatic<BaseModel>, ...args: unknown[]) {
+            const builder = query(this) as unknown as Record<string, (...args: unknown[]) => unknown>
+
+            return builder[name]!(...args)
+        },
+    })
+}
+
+/** Laravel's Eloquent `Model`: extend it (`class User extends Model`). */
+export type Model = BaseModel
+export const Model = BaseModel as typeof BaseModel & ForwardedStatics

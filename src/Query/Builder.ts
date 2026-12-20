@@ -1,4 +1,5 @@
-import type { Connection } from "../Database/Connection.ts"
+import { KArray, KObject } from "@jund-fauz/j-kompact"
+import type { Connection, ConnectionOptions } from "../Database/Connection.ts"
 import type { Row } from "../Database/Driver.ts"
 import { Expression } from "../Database/Expression.ts"
 import { Cursor, CursorPaginator } from "../Pagination/CursorPaginator.ts"
@@ -6,6 +7,38 @@ import { LengthAwarePaginator } from "../Pagination/LengthAwarePaginator.ts"
 import { Paginator } from "../Pagination/Paginator.ts"
 import { MultipleRecordsFoundException, RecordNotFoundException, RecordsNotFoundException } from "./Exceptions.ts"
 import type { Grammar } from "./Grammars/Grammar.ts"
+
+/** A query builder of any row type, e.g. a model builder used as a subquery. */
+export type AnyBuilder = Builder<any, any>
+
+/**
+ * Type-level settings the app declares to match its runtime options (decision 0014). TypeScript cannot
+ * read `returnPlainObject` from `addConnection`, so an app that turns it on says so here, in a `.d.ts`
+ * file that `bun fluent config:types` writes:
+ *
+ * ```ts
+ * declare module "fluent-ts" {
+ *     interface FluentConfig { returnPlainObject: true } // `boolean` when only some connections use it
+ * }
+ * ```
+ */
+export interface FluentConfig {}
+
+type PlainSetting = FluentConfig extends { returnPlainObject: infer P } ? P : false
+
+/**
+ * A list result, Laravel's Collection: a `KArray` (decision 0011), or a plain array when
+ * `FluentConfig` declares `returnPlainObject: true`. Declared `boolean`, it is either one, so narrow
+ * with `instanceof KArray` (or `.asKArray()`) before KArray methods.
+ */
+export type CollectionResult<T> = [PlainSetting] extends [true] ? T[]
+    : [PlainSetting] extends [false] ? KArray<T>
+    : KArray<T> | T[]
+
+/** A keyed result: a `KObject`, or a plain object per `FluentConfig`, like {@link CollectionResult}. */
+export type KeyedResult<T> = [PlainSetting] extends [true] ? Record<string, T>
+    : [PlainSetting] extends [false] ? KObject<T>
+    : KObject<T> | Record<string, T>
 
 /** Laravel's `Builder::$operators`; a grammar may add its own. Compared case-insensitively. */
 export const operators = [
@@ -20,20 +53,20 @@ export type Operator = typeof operators[number] | Uppercase<typeof operators[num
 
 export type Column = string | Expression
 export type Bool = 'and' | 'or' | 'and not' | 'or not'
-export type SubQuery = Builder | ((query: Builder) => unknown)
+export type SubQuery = AnyBuilder | ((query: AnyBuilder) => unknown)
 export type DateWhereType = 'Date' | 'Time' | 'Day' | 'Month' | 'Year'
 
 export type Where =
     | { type: 'Basic'; column: Column; operator: string; value: unknown; boolean: Bool }
     | { type: 'Null' | 'NotNull'; column: Column; boolean: Bool }
     | { type: 'In' | 'NotIn'; column: Column; values: unknown[]; boolean: Bool }
-    | { type: 'InSub' | 'NotInSub'; column: Column; query: Builder; boolean: Bool }
+    | { type: 'InSub' | 'NotInSub'; column: Column; query: AnyBuilder; boolean: Bool }
     | { type: 'Between'; column: Column; values: [unknown, unknown]; not: boolean; boolean: Bool }
     | { type: 'BetweenColumns'; column: Column; values: [Column, Column]; not: boolean; boolean: Bool }
     | { type: 'Column'; first: Column; operator: string; second: Column; boolean: Bool }
-    | { type: 'Nested'; query: Builder; boolean: Bool }
-    | { type: 'Sub'; column: Column; operator: string; query: Builder; boolean: Bool }
-    | { type: 'Exists' | 'NotExists'; query: Builder; boolean: Bool }
+    | { type: 'Nested'; query: AnyBuilder; boolean: Bool }
+    | { type: 'Sub'; column: Column; operator: string; query: AnyBuilder; boolean: Bool }
+    | { type: 'Exists' | 'NotExists'; query: AnyBuilder; boolean: Bool }
     | { type: DateWhereType; column: Column; operator: string; value: unknown; boolean: Bool }
     | { type: 'Raw'; sql: string; boolean: Bool }
     | { type: 'Like'; column: Column; value: unknown; caseSensitive: boolean; not: boolean; boolean: Bool }
@@ -67,10 +100,25 @@ export type Aggregate = { function: string; columns: Column[] }
 /** `where({ a: 1, b: 2 })` or `where([['a', 1], ['b', '>', 2]])`. */
 export type WhereMap = Record<string, unknown> | [string, ...unknown[]][]
 
+/** Any value `where` compares with; `object` covers dates, arrays, expressions and subquery builders. */
+export type WhereValue = string | number | boolean | bigint | null | undefined | object
+
+/**
+ * The arguments of `where` and `orWhere` on a query builder. With two arguments `operatorOrValue`
+ * is the value; a closure as the value is a subquery. A subclass narrows them (the model builder
+ * checks columns against the model).
+ */
+export type QueryWhereArgs = [
+    column: Column | SubQuery | WhereMap,
+    operatorOrValue?: WhereValue | ((query: Builder) => unknown),
+    value?: WhereValue | ((query: Builder) => unknown),
+    boolean?: Bool,
+]
+
 type JoinFirst = Column | ((join: JoinClause) => unknown)
 
 /** The two optional forms of `whereDate`, `whereJsonLength`, `whereAny`, ...: `(value)` or `(operator, value)`. */
-type OperatorArgs = [value: unknown] | [operatorOrValue: unknown, value: unknown]
+export type OperatorArgs = [value: unknown] | [operatorOrValue: unknown, value: unknown]
 
 const isSubQuery = (value: unknown): value is SubQuery => value instanceof Builder || typeof value === 'function'
 
@@ -81,7 +129,7 @@ const isWhereMap = (value: unknown): value is WhereMap =>
  * Laravel's `Query\Builder`: works on tables and returns plain rows.
  * Method names, arguments and defaults follow Laravel (decision 0007).
  */
-export class Builder {
+export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
     columns: Column[] | null = null
     distinctColumns: boolean | Column[] = false
     from?: Column
@@ -98,7 +146,7 @@ export class Builder {
     unionOffset?: number
     aggregateValue?: Aggregate
     lockValue?: boolean | string
-    beforeQueryCallbacks: ((query: Builder) => void)[] = []
+    beforeQueryCallbacks: ((query: AnyBuilder) => void)[] = []
 
     bindings: Record<BindingType, unknown[]> = {
         select: [], from: [], join: [], where: [], groupBy: [], having: [], order: [], union: [], unionOrder: [],
@@ -106,8 +154,23 @@ export class Builder {
 
     readonly grammar: Grammar
 
+    /** Options of this query; unset ones come from the connection (`ConnectionOptions`). */
+    queryOptions: ConnectionOptions = {}
+
     constructor(readonly connection: Connection) {
         this.grammar = connection.getQueryGrammar()
+    }
+
+    /** Overrides the connection's options for this query: `DB.table('users').options({ returnPlainObject: true })`. */
+    options(options: ConnectionOptions): this {
+        this.queryOptions = { ...this.queryOptions, ...options }
+
+        return this
+    }
+
+    /** Whether results are plain arrays and objects instead of `KArray` and `KObject`. */
+    returnsPlainObjects(): boolean {
+        return this.queryOptions.returnPlainObject ?? this.connection.options.returnPlainObject ?? false
     }
 
     // Select
@@ -265,9 +328,16 @@ export class Builder {
      * A closure as the only argument nests the conditions in parentheses; an object or array adds
      * one condition per entry.
      */
-    where(column: Column, operator: string, value: (query: Builder) => unknown, boolean?: Bool): this
-    where(column: Column | SubQuery | WhereMap, ...rest: [operatorOrValue?: unknown, value?: unknown, boolean?: Bool]): this
-    where(column: Column | SubQuery | WhereMap, ...rest: [operatorOrValue?: unknown, value?: unknown, boolean?: Bool]): this {
+    where(...args: TWhere): this {
+        return this.addWhere(...(args as unknown as QueryWhereArgs))
+    }
+
+    orWhere(...args: TWhere): this {
+        return this.addOrWhere(...(args as unknown as QueryWhereArgs))
+    }
+
+    /** `where` without the argument type of a subclass; internal calls go through here. */
+    protected addWhere(column: Column | SubQuery | WhereMap, ...rest: [operatorOrValue?: unknown, value?: unknown, boolean?: Bool]): this {
         const boolean = rest[2] ?? 'and'
 
         if (rest.length === 0 && typeof column === 'function') {
@@ -300,14 +370,12 @@ export class Builder {
         return value instanceof Expression ? this : this.addBinding(value, 'where')
     }
 
-    orWhere(column: Column, operator: string, value: (query: Builder) => unknown): this
-    orWhere(column: Column | SubQuery | WhereMap, ...rest: [operatorOrValue?: unknown, value?: unknown]): this
-    orWhere(column: Column | SubQuery | WhereMap, ...rest: [operatorOrValue?: unknown, value?: unknown]): this {
+    protected addOrWhere(column: Column | SubQuery | WhereMap, ...rest: [operatorOrValue?: unknown, value?: unknown, boolean?: Bool]): this {
         if (rest.length === 0) {
             return typeof column === 'function' ? this.whereNested(column, 'or') : this.addArrayOfWheres(column as WhereMap, 'or')
         }
 
-        return rest.length === 1 ? this.where(column, '=', rest[0], 'or') : this.where(column, rest[0], rest[1], 'or')
+        return rest.length === 1 ? this.addWhere(column, '=', rest[0], 'or') : this.addWhere(column, rest[0], rest[1], 'or')
     }
 
     /** Negates the condition: `where not (...)`. */
@@ -765,7 +833,7 @@ export class Builder {
         this.orders = this.removeExistingOrdersFor(column)
 
         if (lastId !== null && lastId !== undefined) {
-            this.where(column, '<', lastId)
+            this.addWhere(column, '<', lastId)
         }
 
         return this.orderBy(column, 'desc').limit(perPage)
@@ -776,7 +844,7 @@ export class Builder {
         this.orders = this.removeExistingOrdersFor(column)
 
         if (lastId !== null && lastId !== undefined) {
-            this.where(column, '>', lastId)
+            this.addWhere(column, '>', lastId)
         }
 
         return this.orderBy(column, 'asc').limit(perPage)
@@ -853,15 +921,19 @@ export class Builder {
 
     // Reading
 
-    async get(columns: Column[] = ['*']): Promise<Row[]> {
-        return this.onceWithColumns(columns, () => this.runSelect())
+    /**
+     * The rows as a `KArray`, fluent-ts's Collection (decision 0011), or a plain array with
+     * `returnPlainObject`; a row is a plain object, like Laravel's `stdClass`.
+     */
+    async get(columns: Column[] = ['*']): Promise<CollectionResult<TRow>> {
+        return this.collect(await this.getRows(columns) as TRow[])
     }
 
-    async first(columns: Column[] = ['*']): Promise<Row | null> {
+    async first(columns: Column[] = ['*']): Promise<TRow | null> {
         return (await this.clone().limit(1).get(columns))[0] ?? null
     }
 
-    async firstOrFail(columns: Column[] = ['*'], message?: string): Promise<Row> {
+    async firstOrFail(columns: Column[] = ['*'], message?: string): Promise<TRow> {
         const row = await this.first(columns)
 
         if (row === null) {
@@ -872,7 +944,7 @@ export class Builder {
     }
 
     /** Exactly one row, else `RecordsNotFoundException` or `MultipleRecordsFoundException`. */
-    async sole(columns: Column[] = ['*']): Promise<Row> {
+    async sole(columns: Column[] = ['*']): Promise<TRow> {
         const rows = await this.clone().limit(2).get(columns)
 
         if (rows.length === 0) {
@@ -886,49 +958,59 @@ export class Builder {
         return rows[0]!
     }
 
-    async find(id: unknown, columns: Column[] = ['*']): Promise<Row | null> {
-        return this.clone().where('id', '=', id).first(columns)
+    async find(id: unknown, columns: Column[] = ['*']): Promise<TRow | null> {
+        return this.clone().addWhere('id', '=', id).first(columns)
     }
 
-    async findOr<T>(id: unknown, columns: Column[] | (() => T), callback?: () => T): Promise<Row | T> {
+    async findOr<T>(id: unknown, columns: Column[] | (() => T), callback?: () => T): Promise<TRow | T> {
         const [list, fallback] = typeof columns === 'function' ? [['*'], columns] : [columns, callback!]
 
         return (await this.find(id, list)) ?? fallback()
     }
 
     async value(column: Column): Promise<unknown> {
-        const row = await this.first([column])
+        const row = (await this.clone().limit(1).getRows([column]))[0]
 
-        return row === null ? null : Object.values(row)[0] ?? null
+        return row === undefined ? null : Object.values(row)[0] ?? null
     }
 
     async soleValue(column: Column): Promise<unknown> {
-        return Object.values(await this.sole([column]))[0] ?? null
+        const rows = await this.clone().limit(2).getRows([column])
+
+        if (rows.length === 0) {
+            throw new RecordsNotFoundException()
+        }
+
+        if (rows.length > 1) {
+            throw new MultipleRecordsFoundException(rows.length)
+        }
+
+        return Object.values(rows[0]!)[0] ?? null
     }
 
     async rawValue(expression: string, bindings: unknown[] = []): Promise<unknown> {
-        const row = await this.clone().selectRaw(expression, bindings).first()
+        const row = (await this.clone().selectRaw(expression, bindings).limit(1).getRows())[0]
 
-        return row === null ? null : Object.values(row)[0] ?? null
+        return row === undefined ? null : Object.values(row)[0] ?? null
     }
 
     /**
-     * Values of one column, or keyed by another column. ⚠ Laravel returns a Collection; until
-     * Collections exist (phase 4) this is an array, or an object when `key` is given.
+     * Values of one column as a list, or keyed by another column (a `KObject`, or a plain object
+     * with `returnPlainObject`).
      */
-    pluck(column: string): Promise<unknown[]>
-    pluck(column: string, key: string): Promise<Record<string, unknown>>
-    async pluck(column: string, key?: string): Promise<unknown[] | Record<string, unknown>> {
+    pluck(column: string): Promise<CollectionResult<unknown>>
+    pluck(column: string, key: string): Promise<KeyedResult<unknown>>
+    async pluck(column: string, key?: string): Promise<CollectionResult<unknown> | KeyedResult<unknown>> {
         const valueName = this.stripTableForPluck(column)
         const rows = await this.onceWithColumns(key === undefined ? [column] : [column, key], () => this.runSelect())
 
         if (key === undefined) {
-            return rows.map(row => row[valueName])
+            return this.collect(rows.map(row => row[valueName]))
         }
 
         const keyName = this.stripTableForPluck(key)
 
-        return Object.fromEntries(rows.map(row => [String(row[keyName]), row[valueName]]))
+        return this.collectKeyed(Object.fromEntries(rows.map(row => [String(row[keyName]), row[valueName]])))
     }
 
     async implode(column: string, glue = ''): Promise<string> {
@@ -987,7 +1069,7 @@ export class Builder {
         const query = this.cloneWithout(keepColumns ? [] : ['columns']).cloneWithoutBindings(keepColumns ? [] : ['select'])
         query.aggregateValue = { function: fn, columns }
 
-        const rows = await query.get(columns)
+        const rows = await query.getRows(columns)
 
         return rows[0]?.aggregate ?? null
     }
@@ -1012,7 +1094,7 @@ export class Builder {
     // Big results
 
     /** Calls `callback` per chunk of rows; returning `false` stops. Needs an order, like Laravel. */
-    async chunk(count: number, callback: (rows: Row[], page: number) => unknown): Promise<boolean> {
+    async chunk(count: number, callback: (rows: TRow[], page: number) => unknown): Promise<boolean> {
         this.enforceOrderBy()
 
         for (let page = 1; ; page++) {
@@ -1032,15 +1114,15 @@ export class Builder {
         }
     }
 
-    chunkById(count: number, callback: (rows: Row[], page: number) => unknown, column = 'id', alias?: string): Promise<boolean> {
+    chunkById(count: number, callback: (rows: TRow[], page: number) => unknown, column = 'id', alias?: string): Promise<boolean> {
         return this.orderedChunkById(count, callback, column, alias, false)
     }
 
-    chunkByIdDesc(count: number, callback: (rows: Row[], page: number) => unknown, column = 'id', alias?: string): Promise<boolean> {
+    chunkByIdDesc(count: number, callback: (rows: TRow[], page: number) => unknown, column = 'id', alias?: string): Promise<boolean> {
         return this.orderedChunkById(count, callback, column, alias, true)
     }
 
-    each(callback: (row: Row, index: number) => unknown, count = 1000): Promise<boolean> {
+    each(callback: (row: TRow, index: number) => unknown, count = 1000): Promise<boolean> {
         return this.chunk(count, async (rows, page) => {
             for (const [index, row] of rows.entries()) {
                 if ((await callback(row, (page - 1) * count + index)) === false) return false
@@ -1048,7 +1130,7 @@ export class Builder {
         })
     }
 
-    eachById(callback: (row: Row, index: number) => unknown, count = 1000, column = 'id', alias?: string): Promise<boolean> {
+    eachById(callback: (row: TRow, index: number) => unknown, count = 1000, column = 'id', alias?: string): Promise<boolean> {
         return this.chunkById(count, async (rows, page) => {
             for (const [index, row] of rows.entries()) {
                 if ((await callback(row, (page - 1) * count + index)) === false) return false
@@ -1057,7 +1139,7 @@ export class Builder {
     }
 
     /** ⚠ Laravel returns a LazyCollection; here an async iterable for `for await`. Needs an order. */
-    async *lazy(chunkSize = 1000): AsyncGenerator<Row> {
+    async *lazy(chunkSize = 1000): AsyncGenerator<TRow> {
         if (chunkSize < 1) {
             throw new RangeError('The chunk size should be at least 1')
         }
@@ -1075,11 +1157,11 @@ export class Builder {
         }
     }
 
-    lazyById(chunkSize = 1000, column = 'id', alias?: string): AsyncGenerator<Row> {
+    lazyById(chunkSize = 1000, column = 'id', alias?: string): AsyncGenerator<TRow> {
         return this.orderedLazyById(chunkSize, column, alias, false)
     }
 
-    lazyByIdDesc(chunkSize = 1000, column = 'id', alias?: string): AsyncGenerator<Row> {
+    lazyByIdDesc(chunkSize = 1000, column = 'id', alias?: string): AsyncGenerator<TRow> {
         return this.orderedLazyById(chunkSize, column, alias, true)
     }
 
@@ -1087,13 +1169,13 @@ export class Builder {
      * ⚠ Laravel streams rows of one query through an unbuffered cursor. Drivers here return the whole
      * result, so this runs one query and yields its rows: it saves no memory; use `lazy` for that.
      */
-    async *cursor(): AsyncGenerator<Row> {
+    async *cursor(): AsyncGenerator<TRow> {
         yield* await this.get()
     }
 
     // Pagination
 
-    async paginate(perPage: number | ((total: number) => number) = 15, columns: Column[] = ['*'], pageName = 'page', page?: number, total?: number | (() => number | Promise<number>)): Promise<LengthAwarePaginator<Row>> {
+    async paginate(perPage: number | ((total: number) => number) = 15, columns: Column[] = ['*'], pageName = 'page', page?: number, total?: number | (() => number | Promise<number>)): Promise<LengthAwarePaginator<TRow>> {
         const current = page ?? Paginator.resolveCurrentPage(pageName)
         const resolvedTotal = typeof total === 'function' ? await total() : total ?? await this.getCountForPagination(columns)
         const size = typeof perPage === 'function' ? perPage(resolvedTotal) : perPage
@@ -1102,7 +1184,7 @@ export class Builder {
         return new LengthAwarePaginator(items, resolvedTotal, size, current, { path: Paginator.resolveCurrentPath(), pageName })
     }
 
-    async simplePaginate(perPage = 15, columns: Column[] = ['*'], pageName = 'page', page?: number): Promise<Paginator<Row>> {
+    async simplePaginate(perPage = 15, columns: Column[] = ['*'], pageName = 'page', page?: number): Promise<Paginator<TRow>> {
         const current = page ?? Paginator.resolveCurrentPage(pageName)
         const items = await this.clone().offset((current - 1) * perPage).limit(perPage + 1).get(columns)
 
@@ -1110,7 +1192,7 @@ export class Builder {
     }
 
     /** Needs an order. The cursor holds the ordered columns' values of the last (or first) row of the page. */
-    async cursorPaginate(perPage = 15, columns: Column[] = ['*'], cursorName = 'cursor', cursor?: Cursor | string | null): Promise<CursorPaginator<Row>> {
+    async cursorPaginate(perPage = 15, columns: Column[] = ['*'], cursorName = 'cursor', cursor?: Cursor | string | null): Promise<CursorPaginator<TRow>> {
         const resolved = cursor instanceof Cursor ? cursor : Cursor.fromEncoded(cursor ?? Paginator.resolveCursor(cursorName))
         const query = this.clone()
         query.enforceOrderBy()
@@ -1129,14 +1211,14 @@ export class Builder {
                 const { column, direction, key } = orders[index]!
                 const value = resolved.parameter(key)
 
-                builder.where(column, (direction === 'asc') === pointsToNext ? '>' : '<', value)
+                builder.addWhere(column, (direction === 'asc') === pointsToNext ? '>' : '<', value)
 
                 if (index + 1 < orders.length) {
-                    builder.orWhere(nested => nested.where(column, '=', value).where(inner => add(index + 1, inner)))
+                    builder.addOrWhere((nested: Builder) => nested.addWhere(column, '=', value).addWhere((inner: Builder) => add(index + 1, inner)))
                 }
             }
 
-            query.where(builder => add(0, builder))
+            query.addWhere(builder => add(0, builder as Builder))
 
             if (!pointsToNext) {
                 query.reorder()
@@ -1241,7 +1323,7 @@ export class Builder {
     }
 
     async updateOrInsert(attributes: Row, values: Row | ((exists: boolean) => Row) = {}): Promise<boolean> {
-        const exists = await this.clone().where(attributes).exists()
+        const exists = await this.clone().addWhere(attributes).exists()
         const resolved = typeof values === 'function' ? values(exists) : values
 
         if (!exists) {
@@ -1252,7 +1334,7 @@ export class Builder {
             return true
         }
 
-        return Boolean(await this.clone().where(attributes).limit(1).update(resolved))
+        return Boolean(await this.clone().addWhere(attributes).limit(1).update(resolved))
     }
 
     increment(column: string, amount = 1, extra: Row = {}): Promise<number> {
@@ -1274,7 +1356,7 @@ export class Builder {
     /** With an id, deletes that row (`where <table>.id = ?`). */
     async delete(id?: unknown): Promise<number> {
         if (id !== undefined && id !== null) {
-            this.where(`${this.grammar.tableName(this)}.id`, '=', id)
+            this.addWhere(`${this.grammar.tableName(this)}.id`, '=', id)
         }
 
         this.applyBeforeQueryCallbacks()
@@ -1421,6 +1503,22 @@ export class Builder {
 
     // Internals
 
+    /** Plain rows, whatever `get` returns in a subclass (Eloquent hydrates models). */
+    protected getRows(columns: Column[] = ['*']): Promise<Row[]> {
+        return this.onceWithColumns(columns, () => this.runSelect())
+    }
+
+    /** A list as Laravel's Collection: a `KArray`, or the array itself with `returnPlainObject`. */
+    protected collect<T>(items: T[]): CollectionResult<T> {
+        // The type follows FluentConfig, which the app keeps in step with its runtime option.
+        return (this.returnsPlainObjects() ? items : KArray.from(items)) as CollectionResult<T>
+    }
+
+    /** A keyed result as a `KObject`, or the object itself with `returnPlainObject`. */
+    protected collectKeyed<T>(object: Record<string, T>): KeyedResult<T> {
+        return (this.returnsPlainObjects() ? object : new KObject(object)) as KeyedResult<T>
+    }
+
     protected runSelect(): Promise<Row[]> {
         return this.connection.select(this.toSql(), this.getBindings())
     }
@@ -1484,11 +1582,11 @@ export class Builder {
         return this.whereNested(query => {
             if (Array.isArray(wheres)) {
                 for (const [column, ...rest] of wheres) {
-                    query.where(column, ...rest as [unknown, unknown?])
+                    query.addWhere(column, ...rest as [unknown, unknown?])
                 }
             } else {
                 for (const [column, value] of Object.entries(wheres)) {
-                    query.where(column, '=', value)
+                    query.addWhere(column, '=', value)
                 }
             }
         }, boolean)
@@ -1500,9 +1598,9 @@ export class Builder {
         }
 
         return this.whereNested(query => {
-            if (rest.length === 0) query.where(column)
-            else if (rest.length === 1) query.where(column, rest[0])
-            else query.where(column, rest[0], rest[1])
+            if (rest.length === 0) query.addWhere(column)
+            else if (rest.length === 1) query.addWhere(column, rest[0])
+            else query.addWhere(column, rest[0], rest[1])
         }, boolean)
     }
 
@@ -1519,7 +1617,7 @@ export class Builder {
         const [operator, value] = this.prepareValueAndOperator(args.length + 1, args[0], args[1])
 
         return this.whereNested(query => {
-            for (const column of columns) query.where(column, operator, value, inner)
+            for (const column of columns) query.addWhere(column, operator, value, inner)
         }, boolean)
     }
 
@@ -1605,7 +1703,7 @@ export class Builder {
         return this.orders.filter(order => order.type === 'Raw' || order.column !== column)
     }
 
-    protected async orderedChunkById(count: number, callback: (rows: Row[], page: number) => unknown, column: string, alias: string | undefined, descending: boolean): Promise<boolean> {
+    protected async orderedChunkById(count: number, callback: (rows: TRow[], page: number) => unknown, column: string, alias: string | undefined, descending: boolean): Promise<boolean> {
         const key = alias ?? this.stripTableForPluck(column)
         let lastId: unknown = null
 
@@ -1621,7 +1719,7 @@ export class Builder {
                 return false
             }
 
-            lastId = rows.at(-1)![key]
+            lastId = (rows.at(-1) as Row)[key]
 
             if (lastId === null || lastId === undefined) {
                 throw new Error(`The chunkById operation was aborted because the [${key}] column is not present in the query result.`)
@@ -1633,7 +1731,7 @@ export class Builder {
         }
     }
 
-    protected async *orderedLazyById(chunkSize: number, column: string, alias: string | undefined, descending: boolean): AsyncGenerator<Row> {
+    protected async *orderedLazyById(chunkSize: number, column: string, alias: string | undefined, descending: boolean): AsyncGenerator<TRow> {
         if (chunkSize < 1) {
             throw new RangeError('The chunk size should be at least 1')
         }
@@ -1651,7 +1749,7 @@ export class Builder {
                 return
             }
 
-            lastId = rows.at(-1)![key]
+            lastId = (rows.at(-1) as Row)[key]
         }
     }
 }
@@ -1660,7 +1758,7 @@ export class Builder {
 export class JoinClause extends Builder {
     lateral = false
 
-    constructor(readonly parentQuery: Builder, readonly type: string, readonly table: Column) {
+    constructor(readonly parentQuery: AnyBuilder, readonly type: string, readonly table: Column) {
         super(parentQuery.connection)
     }
 

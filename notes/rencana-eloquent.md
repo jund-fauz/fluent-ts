@@ -1,7 +1,7 @@
 # Rencana: perilaku Eloquent (Laravel) di fluent-ts
 
 - Dibuat: 2026-12-20
-- Status: Fase 0 selesai (2026-12-20), fase 1 berikutnya
+- Status: Fase 0, 1, dan 2 selesai (2026-12-20); fase 3 berikutnya
 
 Target: pemakai Eloquent bisa menulis kode fluent-ts dengan nama method, argumen, dan hasil yang sama. Patokannya dokumentasi Laravel (Query Builder, Eloquent, Relationships, Collections, Mutators & Casting, Serialization, Migrations, Seeding/Factories).
 
@@ -45,16 +45,18 @@ Selesai 2026-12-20, lihat [0009](decisions/0009-query-builder-fase-1.md). `curso
 
 ## Fase 2: Model inti
 
-- [ ] Konvensi: `table` (default nama class jamak snake_case, sama seperti `make:model`), `primaryKey`, `keyType`, `incrementing`, `connection`, `perPage`.
-- [ ] Ambil: `Model.all`, `find`, `findOrFail`, `findMany`, `findOr`, `first`, `firstWhere`, `firstOr`, `firstOrFail`. Error `ModelNotFoundException` dengan nama model dan id.
-- [ ] Simpan: `new User()` + `save()`, `Model.create`, `update`, `fill`, `forceFill`, `push`, `firstOrCreate`, `firstOrNew`, `updateOrCreate`, `saveQuietly`.
-- [ ] Mass assignment: `fillable`, `guarded`, `MassAssignmentException`, `unguard`.
-- [ ] Hapus: `delete`, `Model.destroy`, `forceDelete`.
-- [ ] Timestamps: `created_at`/`updated_at`, `timestamps = false`, `CREATED_AT`/`UPDATED_AT`, `dateFormat`, `touch`, `withoutTimestamps`.
-- [ ] Status: `exists`, `wasRecentlyCreated`, `isDirty`, `isClean`, `wasChanged`, `getOriginal`, `getChanges`, `getDirty`.
-- [ ] Builder model meneruskan semua method `Query\Builder` (`User.where(...).orderBy(...).paginate()`), dan statis `Model.orderBy(...)` dst.
-- [ ] Lainnya: `refresh`, `fresh`, `replicate`, `is`/`isNot`, `getKey`, `getTable`, `newQuery`.
-- [ ] Strict mode: `Model.shouldBeStrict()`, `preventLazyLoading`, `preventSilentlyDiscardingAttributes`, `preventAccessingMissingAttributes`.
+- [x] Konvensi: `table` (default nama class jamak snake_case, sama seperti `make:model`), `primaryKey`, `keyType`, `incrementing`, `connection`, `perPage`.
+- [x] Ambil: `Model.all`, `find`, `findOrFail`, `findMany`, `findOr`, `first`, `firstWhere`, `firstOr`, `firstOrFail`. Error `ModelNotFoundException` dengan nama model dan id.
+- [x] Simpan: `new User()` + `save()`, `Model.create`, `update`, `fill`, `forceFill`, `push`, `firstOrCreate`, `firstOrNew`, `updateOrCreate`, `saveQuietly`.
+- [x] Mass assignment: `fillable`, `guarded`, `MassAssignmentException`, `unguard`.
+- [x] Hapus: `delete`, `Model.destroy`, `forceDelete`.
+- [x] Timestamps: `created_at`/`updated_at`, `timestamps = false`, `CREATED_AT`/`UPDATED_AT`, `dateFormat`, `touch`, `withoutTimestamps`.
+- [x] Status: `exists`, `wasRecentlyCreated`, `isDirty`, `isClean`, `wasChanged`, `getOriginal`, `getChanges`, `getDirty`.
+- [x] Builder model meneruskan semua method `Query\Builder` (`User.where(...).orderBy(...).paginate()`), dan statis `Model.orderBy(...)` dst.
+- [x] Lainnya: `refresh`, `fresh`, `replicate`, `is`/`isNot`, `getKey`, `getTable`, `newQuery`.
+- [x] Strict mode: `Model.shouldBeStrict()`, `preventLazyLoading`, `preventSilentlyDiscardingAttributes`, `preventAccessingMissingAttributes`.
+
+Selesai 2026-12-20, lihat [0010](decisions/0010-model-inti-fase-2.md). Builder model adalah turunan `Query\Builder`; event, relasi, soft delete, dan cast yang disebut di method fase ini (`saveQuietly`, `push`, `forceDelete`, `getRawOriginal`) baru setara versi biasa sampai fasenya selesai.
 
 ## Fase 3: Atribut, cast, serialisasi
 
@@ -67,7 +69,7 @@ Selesai 2026-12-20, lihat [0009](decisions/0009-query-builder-fase-1.md). `curso
 
 - [ ] `Collection` dengan method Laravel yang umum: `map`, `filter`, `reject`, `pluck`, `keyBy`, `groupBy`, `sortBy`, `first`, `last`, `contains`, `sum`, `avg`, `each`, `chunk`, `unique`, `values`, `toArray`, `toJSON`, dan lainnya.
 - [ ] `EloquentCollection`: `find`, `modelKeys`, `load`, `loadMissing`, `loadCount`, `fresh`, `makeHidden`, `toQuery`, `except`, `only`, `diff`, `intersect`.
-- [ ] `get()` mengembalikan `EloquentCollection`. **❓ keputusan:** turunan `Array` (bisa `for...of` dan spread langsung) atau class sendiri. Rekomendasi: turunan `Array`.
+- [x] `get()` mengembalikan koleksi: **diputuskan `KArray` dari j-kompact**, hasil berkunci `KObject`, opsi `returnPlainObject` ([0011](decisions/0011-collection-karray.md)). Method `Collection` Laravel di atas tidak dibuat ulang; method khusus koleksi model masih perlu diputuskan tempatnya.
 
 ## Fase 5: Relasi
 
