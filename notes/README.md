@@ -35,6 +35,10 @@ Jebakan yang sudah pernah ditemui (bun, Windows, shell, driver database) dicatat
 | [0012](decisions/0012-static-model-diteruskan-otomatis.md) | Method statis model diteruskan otomatis | Diterima |
 | [0013](decisions/0013-type-hasil-union-plain.md) | Type hasil list/berkunci memasukkan versi plain | Digantikan 0014 |
 | [0014](decisions/0014-fluentconfig-module-augmentation.md) | Type hasil mengikuti `FluentConfig` (module augmentation) | Diterima |
+| [0015](decisions/0015-tanggal-pakai-temporal.md) | Tanggal memakai Temporal, polyfill sebagai cadangan | Diterima |
+| [0016](decisions/0016-bun-first-class.md) | Bun adalah runtime first-class | Diterima |
+| [0017](decisions/0017-cast-accessor-serialisasi-fase-3.md) | Cast, accessor/mutator, dan serialisasi (fase 3) | Diterima |
+| [0018](decisions/0018-uji-banding-laravel-asli.md) | Perilaku dibandingkan dengan Laravel asli (PHP lokal atau Codespace) | Diterima |
 
 ## Rencana
 
