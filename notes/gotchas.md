@@ -12,6 +12,9 @@ Baca file ini sebelum mulai kerja, supaya masalah yang sama tidak dipecahkan ula
 
 - **`bun file.ts` tidak memuat `.env.test.local`**, hanya `bun test` yang memuatnya. Untuk skrip coba-coba: `bun --env-file=.env.test.local file.ts`. Tanpa itu, `new SQL(undefined)` diam-diam mencoba PostgreSQL lokal dan gagal "Failed to connect".
 - **`Bun.sql` SQLite tidak bisa `reserve()`** ("This adapter doesn't support connection reservation"). `BunDriver.reserve()` mengembalikan koneksi tunggal itu sendiri.
+- **PostgreSQL lewat `Bun.sql`: string ke kolom `jsonb`/`json` tersimpan sebagai string JSON** (`jsonb_typeof` = `string`, `meta->>'lang'` = null) kalau prepared statement di-cache (default). Sebab: bun tahu tipe parameter dari server lalu meng-`JSON.stringify` string itu. Cara yang benar: `new SQL(url, { prepare: false })` (default di `BunDriver`), atau cast `?::text::jsonb`.
+- **PostgreSQL menolak lock dengan agregat** (`FOR SHARE is not allowed with aggregate functions`): `sharedLock().count()` gagal, di Laravel juga. Pakai `get()`.
+- **Layerbase kadang memutus koneksi di tengah tes** (`MySQLError: Connection closed`, tes jalan ~25 detik lalu gagal). Jalankan ulang; kalau berulang, baru telusuri.
 - **PostgreSQL lewat `Bun.sql`: `count(*)` (bigint) dikembalikan sebagai string**, dan `lastInsertRowid` selalu `null`. MariaDB mengembalikan id baris **pertama** dari insert banyak baris.
 
 ## Database uji coba

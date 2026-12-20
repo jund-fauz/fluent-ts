@@ -5,7 +5,7 @@ import { MySqlGrammar } from "./MySqlGrammar.ts"
 import { PostgresGrammar } from "./PostgresGrammar.ts"
 import { SQLiteGrammar } from "./SQLiteGrammar.ts"
 
-export { Grammar } from "./Grammar.ts"
+export { Grammar, type CompiledStatement } from "./Grammar.ts"
 export { MariaDbGrammar, MySqlGrammar, PostgresGrammar, SQLiteGrammar }
 
 export function grammarFor(dialect: Dialect): Grammar {

@@ -25,21 +25,23 @@ Selesai 2026-12-20, lihat [0006](decisions/0006-fondasi-fase-0.md), [0007](decis
 
 ## Fase 1: Query Builder lengkap
 
-- [ ] Select: `select`, `addSelect`, `distinct`, `selectRaw`.
-- [ ] Where: `where` (termasuk array dan closure bersarang), `orWhere`, `whereNot`, `whereIn`/`whereNotIn`, `whereNull`/`whereNotNull`, `whereBetween`/`whereNotBetween`, `whereColumn`, `whereExists`, `whereDate`/`whereMonth`/`whereDay`/`whereYear`/`whereTime`, `whereLike`, `whereAny`/`whereAll`/`whereNone`, `whereJsonContains`/`whereJsonLength`, `whereFullText`, `whereRaw`/`orWhereRaw`.
-- [ ] Join: `join`, `leftJoin`, `rightJoin`, `crossJoin`, join dengan closure, `joinSub`, `joinLateral`.
-- [ ] `groupBy`, `having`, `havingRaw`, `havingBetween`.
-- [ ] `orderBy`, `orderByDesc`, `latest`, `oldest`, `inRandomOrder`, `reorder`, `orderByRaw`.
-- [ ] `limit`/`take`, `offset`/`skip`, `forPage`.
-- [ ] `union`, `unionAll`, subquery di `select`/`from`/`where`.
-- [ ] Kondisional: `when`, `unless`, `tap`.
-- [ ] Pengambilan: `get`, `first`, `firstOrFail`, `sole`, `value`, `pluck`, `find`, `exists`, `doesntExist`.
-- [ ] Agregat: `count`, `max`, `min`, `avg`, `sum`.
-- [ ] Data besar: `chunk`, `chunkById`, `each`, `lazy`, `lazyById`, `cursor` (**⚠ beda dari PHP:** pakai `AsyncIterable` dan `for await`).
-- [ ] Tulis: `insert`, `insertGetId`, `insertOrIgnore`, `insertUsing`, `upsert`, `update`, `updateOrInsert`, `increment`/`decrement` (termasuk `incrementEach`), `delete`, `truncate`. `RETURNING` hanya di dialect yang `supports(..., 'returning')`.
-- [ ] Lock: `lockForUpdate`, `sharedLock`.
-- [ ] Debug: `toSql`, `toRawSql`, `dump`, `dd`.
-- [ ] Paginasi: `paginate`, `simplePaginate`, `cursorPaginate`, dengan bentuk JSON yang sama dengan Laravel (`current_page`, `data`, `per_page`, `total`, `links`, ...).
+- [x] Select: `select`, `addSelect`, `distinct`, `selectRaw`.
+- [x] Where: `where` (termasuk array dan closure bersarang), `orWhere`, `whereNot`, `whereIn`/`whereNotIn`, `whereNull`/`whereNotNull`, `whereBetween`/`whereNotBetween`, `whereColumn`, `whereExists`, `whereDate`/`whereMonth`/`whereDay`/`whereYear`/`whereTime`, `whereLike`, `whereAny`/`whereAll`/`whereNone`, `whereJsonContains`/`whereJsonLength`, `whereFullText`, `whereRaw`/`orWhereRaw`.
+- [x] Join: `join`, `leftJoin`, `rightJoin`, `crossJoin`, join dengan closure, `joinSub`, `joinLateral`.
+- [x] `groupBy`, `having`, `havingRaw`, `havingBetween`.
+- [x] `orderBy`, `orderByDesc`, `latest`, `oldest`, `inRandomOrder`, `reorder`, `orderByRaw`.
+- [x] `limit`/`take`, `offset`/`skip`, `forPage`.
+- [x] `union`, `unionAll`, subquery di `select`/`from`/`where`.
+- [x] Kondisional: `when`, `unless`, `tap`.
+- [x] Pengambilan: `get`, `first`, `firstOrFail`, `sole`, `value`, `pluck`, `find`, `exists`, `doesntExist`.
+- [x] Agregat: `count`, `max`, `min`, `avg`, `sum`.
+- [x] Data besar: `chunk`, `chunkById`, `each`, `lazy`, `lazyById`, `cursor` (**⚠ beda dari PHP:** pakai `AsyncIterable` dan `for await`).
+- [x] Tulis: `insert`, `insertGetId`, `insertOrIgnore`, `insertUsing`, `upsert`, `update`, `updateOrInsert`, `increment`/`decrement` (termasuk `incrementEach`), `delete`, `truncate`. `RETURNING` hanya di dialect yang `supports(..., 'returning')`.
+- [x] Lock: `lockForUpdate`, `sharedLock`.
+- [x] Debug: `toSql`, `toRawSql`, `dump`, `dd`.
+- [x] Paginasi: `paginate`, `simplePaginate`, `cursorPaginate`, dengan bentuk JSON yang sama dengan Laravel (`current_page`, `data`, `per_page`, `total`, `links`, ...).
+
+Selesai 2026-12-20, lihat [0009](decisions/0009-query-builder-fase-1.md). `cursor()` masih memuat semua baris (belum ada streaming di `Bun.sql`).
 
 ## Fase 2: Model inti
 
@@ -50,6 +52,7 @@ Selesai 2026-12-20, lihat [0006](decisions/0006-fondasi-fase-0.md), [0007](decis
 - [ ] Hapus: `delete`, `Model.destroy`, `forceDelete`.
 - [ ] Timestamps: `created_at`/`updated_at`, `timestamps = false`, `CREATED_AT`/`UPDATED_AT`, `dateFormat`, `touch`, `withoutTimestamps`.
 - [ ] Status: `exists`, `wasRecentlyCreated`, `isDirty`, `isClean`, `wasChanged`, `getOriginal`, `getChanges`, `getDirty`.
+- [ ] Builder model meneruskan semua method `Query\Builder` (`User.where(...).orderBy(...).paginate()`), dan statis `Model.orderBy(...)` dst.
 - [ ] Lainnya: `refresh`, `fresh`, `replicate`, `is`/`isNot`, `getKey`, `getTable`, `newQuery`.
 - [ ] Strict mode: `Model.shouldBeStrict()`, `preventLazyLoading`, `preventSilentlyDiscardingAttributes`, `preventAccessingMissingAttributes`.
 

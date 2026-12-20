@@ -8,12 +8,14 @@ export type Dialect = 'sqlite' | 'mariadb' | 'mysql' | 'pgsql'
 export type Feature =
     /** `INSERT ... RETURNING`: MariaDB 10.5+, PostgreSQL, SQLite 3.35+; not MySQL. */
     | 'returning'
+    /** `join lateral`: MySQL 8.0.14+ and PostgreSQL; not MariaDB or SQLite. */
+    | 'lateral'
 
 const features: Record<Dialect, ReadonlySet<Feature>> = {
     sqlite: new Set(['returning']),
     mariadb: new Set(['returning']),
-    mysql: new Set(),
-    pgsql: new Set(['returning']),
+    mysql: new Set(['lateral']),
+    pgsql: new Set(['returning', 'lateral']),
 }
 
 export function supports(dialect: Dialect, feature: Feature): boolean {

@@ -37,6 +37,15 @@ export class BunDriver implements Driver {
     constructor(url: string, { dialect: override, ...options }: BunDriverOptions = {}) {
         this.#sql = new SQL(url, options as SQL.Options)
 
+        // With cached prepared statements, Bun.sql learns the parameter types from PostgreSQL and
+        // encodes a string bound to a json/jsonb column as a JSON string ('"{...}"'), not an object.
+        // Unnamed statements send strings untyped, so PostgreSQL parses them, as PDO does for Laravel.
+        // The first client has not connected yet (Bun.sql connects on the first query).
+        if (this.#sql.options.adapter === 'postgres' && (options as { prepare?: boolean }).prepare === undefined) {
+            void this.#sql.close()
+            this.#sql = new SQL(url, { ...options, prepare: false } as SQL.Options)
+        }
+
         const adapter = String(this.#sql.options.adapter)
         const dialect = override ?? dialects[adapter]
 
