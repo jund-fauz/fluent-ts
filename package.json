@@ -3,6 +3,7 @@
   "module": "src/main.ts",
   "exports": {
     ".": "./src/main.ts",
+    "./array": "./src/Support/Array/Collection.ts",
     "./bun": "./src/Drivers/BunDriver.ts"
   },
   "bin": {

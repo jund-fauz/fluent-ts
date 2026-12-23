@@ -22,6 +22,7 @@ export { LengthAwarePaginator, type PaginationLink } from "./Pagination/LengthAw
 export { Paginator } from "./Pagination/Paginator.ts"
 export { supports, type Dialect, type Feature } from "./Query/Dialect.ts"
 export { Grammar, grammarFor, type CompiledStatement, MariaDbGrammar, MySqlGrammar, PostgresGrammar, SQLiteGrammar } from "./Query/Grammars/index.ts"
+export { Collection, collect } from "./Support/Array/Collection.ts"
 export { Str } from "./Support/Str.ts"
 export { asDateTime, formatDate, getTimezone, serializeDate, setTimezone } from "./Support/Date.ts"
 export { DecryptException, Encrypter, MissingAppKeyException, type Cipher } from "./Support/Encrypter.ts"
