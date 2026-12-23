@@ -41,11 +41,13 @@ Jebakan yang sudah pernah ditemui (bun, Windows, shell, driver database) dicatat
 | [0018](decisions/0018-uji-banding-laravel-asli.md) | Perilaku dibandingkan dengan Laravel asli (PHP lokal atau Codespace) | Diterima |
 | [0019](decisions/0019-path-json-pakai-titik.md) | Path JSON memakai `.` (model dan query builder) | Diterima |
 | [0020](decisions/0020-models-collection.md) | `Models`: koleksi model (padanan Eloquent Collection) turunan `KArray` | Diterima (nama dan `find` dari pengguna), dua nama menunggu keputusan |
+| [0021](decisions/0021-collection-di-fluent-ts.md) | `Collection` milik fluent-ts di antara `KArray` dan `Models` (akan menggantikan 0011) | Draf |
 
 ## Rencana
 
 - [Perilaku Eloquent (Laravel)](rencana-eloquent.md): langkah migrasi kode supaya perilaku fluent-ts sama dengan Eloquent, per fase.
 - [Rencana fase 4: Collection](rencana-fase-4-collection.md): method Collection Laravel di `KArray`/`KObject` dan class `Models`; menunggu keputusan nama yang bentrok.
+- [Rencana pemisahan Collection](rencana-collection.md): `KArray` (j-kompact 0.14.0) → `Collection` → `Models`; tabel per method, masalah TypeScript (prototipe overload), dan pertanyaan untuk pengguna.
 - [Rencana fase 4b: driver Google Sheets](rencana-driver-sheets.md): rancangan driver, batasan Sheets API (payload 2 MB disarankan, 180 detik, kuota), dan lingkungan tes.
 - [Rencana website dokumentasi](rencana-website-dokumentasi.md): stack, warna, tata letak per fase, domain, dan hal yang menunggu keputusan.
 
