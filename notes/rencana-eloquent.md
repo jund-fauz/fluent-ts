@@ -120,7 +120,7 @@ Disisipkan sebelum fase 5 karena driver MariaDB dan PostgreSQL sudah siap (keput
 
 ## Setelah semua fase: website dokumentasi
 
-Permintaan pengguna 2026-12-23: setelah semua fase selesai, buat website dokumentasi seperti laravel.com/docs. Stack-nya (generator situs, hosting) diusulkan dan disetujui pengguna dulu sebelum dibuat.
+Permintaan pengguna 2026-12-23: website dokumentasi seperti laravel.com/docs, dikerjakan bertahap per fase (bukan setelah semua fase). Rinciannya di [rencana-website-dokumentasi.md](rencana-website-dokumentasi.md).
 
 ## Yang sengaja tidak disamakan
 
