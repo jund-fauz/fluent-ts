@@ -6,7 +6,7 @@
       "name": "fluent-ts",
       "dependencies": {
         "@boringnode/pluralize": "0.1.*",
-        "@jund-fauz/j-kompact": "npm:@jsr/jund-fauz__j-kompact@^0.11.0",
+        "@jund-fauz/j-kompact": "npm:@jsr/jund-fauz__j-kompact@^0.12.0",
         "temporal-polyfill": "^1.0.9",
       },
       "devDependencies": {
@@ -20,7 +20,7 @@
   "packages": {
     "@boringnode/pluralize": ["@boringnode/pluralize@0.1.0", "", {}, "sha512-6NORDCcdciP9rliHQaqmwRCeoGt+2r27u6Pwis7RDZ8x3OgEhz0J+DP25hga6rAtLDE6CQBnMzGxtlPn3EOcQw=="],
 
-    "@jund-fauz/j-kompact": ["@jsr/jund-fauz__j-kompact@0.11.0", "https://npm.jsr.io/~/11/@jsr/jund-fauz__j-kompact/0.11.0.tgz", { "dependencies": { "@types/big.js": "^7.0.0", "big.js": "^7.0.1", "dayjs": "^1.11.21" } }, "sha512-4W0xNk+/VzcEXxngL14SZVfYJhSSGAjywWHrQ3r7BqkEi/OaiNCoqNMTfKJYjEtJuEN13AiVOw/fZ19MYMxX0g=="],
+    "@jund-fauz/j-kompact": ["@jsr/jund-fauz__j-kompact@0.12.0", "https://npm.jsr.io/~/11/@jsr/jund-fauz__j-kompact/0.12.0.tgz", { "dependencies": { "@types/big.js": "^7.0.0", "big.js": "^7.0.1", "dayjs": "^1.11.21" } }, "sha512-5djQRYuVxqI1oMXUt6SSTVugdaLwCaK7uGknjxtmCcLYcoTXE8FZAJDai65yxfZI3LtEI8fhGki6PVfK7Sp/mg=="],
 
     "@types/big.js": ["@types/big.js@7.0.0", "", {}, "sha512-WfAGp7IbJvyB8EmWK4tJD24rJRAL6uVbw3LV/hJntFNam+os9KWKj0PzXo8rRRpjupYK8U0M8FoBB8dBhWF2dg=="],
 
