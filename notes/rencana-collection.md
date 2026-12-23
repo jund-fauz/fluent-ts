@@ -243,3 +243,9 @@ SemVer:
 ## Konfirmasi pengguna 2026-12-23
 
 - Disetujui: 31 method lama `KArray` yang tidak berubah sejak 0.10.0 tetap apa adanya; enam method (`where`, `filter`, `unique`, `sum`, `max`, `min`) dikembalikan ke bentuk 0.10.0 dan logika sekarang pindah ke `Collection`; perubahan `KObject` 0.11.0 sampai 0.13.0 tidak di-revert.
+- Pengguna menyetujui semua rekomendasi di halaman keputusan Collection (2026-12-23), termasuk yang berlabel "Condong" dan urutan di rencana:
+  - Q1 nama `Collection` di `src/Support/Collection.ts`; Q2 `KeyedCollection extends KObject` setelah Collection (sementara `KObject`); Q3 ekspor `collect(items)`;
+  - Q4 big.js pindah jadi dependency fluent-ts (lewat foster); Q5 bentuk murni nilai (`avg()`, `median()`, `mode()`, `countBy()`, `duplicates()`, `contains(value)`, `implode(glue)`) ikut dibuang dari `KArray`;
+  - Q6 `toSorted`/`toReversed`/`with`/`toSpliced` tetap di `KArray`; Q7 helper j-kompact 0.14.0 membuat hasil dengan constructor `this`;
+  - Q8 `Models.unique()`/`Models.except()` di-override per primary key seperti Eloquent (sekaligus menjawab soal A fase 4: opsi c); Q9 `Models.map` tetap `Models`;
+  - Q10 overload bayangan untuk `where`/`max`/`min` (tanpa penekan type); Q11 langkah 1 dan 3 digabung.
