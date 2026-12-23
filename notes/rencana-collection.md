@@ -239,3 +239,7 @@ SemVer:
     - (e) `Collection` tidak mewarisi `KArray` (komposisi). `Models` dan `instanceof KArray` jadi ikut berubah.
 11. Urutan: buat `Collection` di fluent-ts dulu (j-kompact masih 0.13.0), atau tunggu j-kompact 0.14.0 lalu kerjakan sekaligus?
 12. **kompact-auto:** di mana repo/foldernya, dan apakah ia memakai method yang dipindah (`where` bentuk Laravel, `pluck`, `groupBy`, `sum('field')`, `needPrecision`, `contains`, dll.)? Di laptop ini tidak ketemu (sudah dicari di `D:/jundi-project` dan `D:/claude-project`).
+
+## Konfirmasi pengguna 2026-12-23
+
+- Disetujui: 31 method lama `KArray` yang tidak berubah sejak 0.10.0 tetap apa adanya; enam method (`where`, `filter`, `unique`, `sum`, `max`, `min`) dikembalikan ke bentuk 0.10.0 dan logika sekarang pindah ke `Collection`; perubahan `KObject` 0.11.0 sampai 0.13.0 tidak di-revert.
