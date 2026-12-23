@@ -1,12 +1,12 @@
 ---
 title: "Koleksi Models"
-description: "Models: koleksi model seperti Eloquent Collection, berbasis KArray."
+description: "Models: koleksi model seperti Eloquent Collection, turunan Collection."
 ---
 import Since from '../../../components/Since.astro'
 
 <Since phase={4} lang="id" />
 
-Query model mengembalikan `Models` di tempat Laravel mengembalikan Eloquent Collection: `get`, `all`, `find([...])`, `findMany`, `findOrFail([...])`, `hydrate`, `fromQuery`, potongan `chunk`/`each`, dan item paginator (`getCollection()`). `Models<M>` adalah turunan `KArray<M>`, jadi ia array dengan semua method KArray (lihat [Collection](/docs/collections/)), ditambah method Eloquent Collection di bawah. Dengan `returnPlainObject`, hasilnya array biasa (type `ModelsResult<T>`, mengikuti `FluentConfig` seperti `CollectionResult`).
+Query model mengembalikan `Models` di tempat Laravel mengembalikan Eloquent Collection: `get`, `all`, `find([...])`, `findMany`, `findOrFail([...])`, `hydrate`, `fromQuery`, potongan `chunk`/`each`, dan item paginator (`getCollection()`). `Models<M>` adalah turunan [`Collection<M>`](/docs/collections/), jadi ia array dengan semua method Collection, ditambah method Eloquent Collection di bawah. Dengan `returnPlainObject`, hasilnya array biasa (type `ModelsResult<T>`, mengikuti `FluentConfig` seperti `CollectionResult`).
 
 ```ts
 const posts = await Post.orderBy("id").get()       // Models<Post>
@@ -38,6 +38,22 @@ posts.merge(others)
 posts.getDictionary()                // KObject berkunci primary key
 ```
 
+## unique, except, dan hasil yang bukan model
+
+Seperti Eloquent, `unique()` dan `except` bekerja per primary key. `unique(key)` dengan field atau callback adalah `unique` milik `Collection`.
+
+```ts
+posts.unique()                       // satu model per primary key
+posts.except([1, 2])                 // tanpa model dengan key ini
+posts.unique("title")                // per field
+
+posts.map(post => post)              // Models: semua hasilnya model
+posts.map(post => post.title)        // Collection
+posts.pluck("title")                 // Collection
+```
+
+`map` mengembalikan `Models` hanya kalau semua hasilnya model. `flatMap`, `pluck`, `indexes` (`keys` di Laravel), `zip`, `collapse`, `flatten`, dan `pad` selalu mengembalikan `Collection`. `pluck(field, keyField)` mengembalikan `KObject`.
+
 ## Menyembunyikan dan menambah atribut
 
 Method serialisasi berlaku untuk semua anggotanya: `makeVisible`, `makeHidden`, `mergeVisible`, `mergeHidden`, `setVisible`, `setHidden`, `append`, `setAppends`, `withoutAppends`, `toArray`, dan `toJSON`. Lihat [Serialisasi](/docs/serialization/).
@@ -51,7 +67,7 @@ import { Model, Models } from "fluent-ts"
 
 class PostCollection extends Models<Post> {
     titles() {
-        return Array.from(this, post => post.title)
+        return this.pluck("title")
     }
 }
 
@@ -69,8 +85,8 @@ class Post extends Model {
 
 :::caution[Beda dari Laravel]
 - `find` dengan callback berperilaku seperti JavaScript (`undefined` kalau tidak ketemu). Dengan key, hasilnya `null`, seperti `Model.find`.
-- `unique` dan `except` **tidak** di-override: `KArray` sudah punya keduanya (per nilai dan per field), jadi keduanya tidak membandingkan primary key. Pakai `only`, `diff`, atau `getDictionary`.
-- `filter`, `slice`, dan sejenisnya mengembalikan `Models` (array species), begitu juga `map`, walau callback-nya tidak mengembalikan model. Panggil `modelKeys` dan method model lain hanya pada daftar model.
+- `Models` belum punya `toBase()`; `Collection.from(models)` memberi koleksi dasar.
+- `filter`, `slice`, dan sejenisnya tetap mengembalikan `Models`.
 - `fresh` menerima argumen relasi tetapi mengabaikannya sampai ada relasi (fase 5). `load`, `loadMissing`, `loadCount`, dan kawan-kawan juga menunggu fase itu.
 - `getDictionary` berupa `KObject`, dan JavaScript mengurutkan key bilangan bulat naik (PHP mempertahankan urutan sisip).
 :::

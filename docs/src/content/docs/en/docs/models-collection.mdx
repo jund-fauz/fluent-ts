@@ -1,23 +1,23 @@
 ---
 title: "The Models collection"
-description: "Models: a model collection like the Eloquent Collection, built on KArray."
+description: "Models: a model collection like the Eloquent Collection, built on Collection."
 ---
 import Since from '../../../../components/Since.astro'
 
 <Since phase={4} lang="en" />
 
-A model query returns `Models` where Laravel returns an Eloquent Collection: `get`, `all`, `find([...])`, `findMany`, `findOrFail([...])`, `hydrate`, `fromQuery`, the chunks of `chunk`/`each`, and the items of a paginator (`getCollection()`). `Models<M>` extends `KArray<M>`, so it is an array with every KArray method (see [Collections](/en/docs/collections/)), plus the Eloquent Collection methods below. With `returnPlainObject`, the results are plain arrays (type `ModelsResult<T>`, which follows `FluentConfig` like `CollectionResult`).
+A model query returns `Models` where Laravel returns an Eloquent Collection: `get`, `all`, `find([...])`, `findMany`, `findOrFail([...])`, `hydrate`, `fromQuery`, the chunks of `chunk`/`each`, and the items of a paginator (`getCollection()`). `Models<M>` extends [`Collection<M>`](/en/docs/collections/), so it is an array with every Collection method, plus the Eloquent Collection methods below. With `returnPlainObject`, the results are plain arrays (type `ModelsResult<T>`, which follows `FluentConfig` like `CollectionResult`).
 
 ```ts
 const posts = await Post.orderBy("id").get()       // Models<Post>
 
-posts.find(2)                                      // Post dengan key 2, atau null
+posts.find(2)                                      // the Post with key 2, or null
 posts.find(post => post.title === "Hi")            // callback = Array.prototype.find: Post | undefined
 posts.find([1, 2])                                 // Models<Post>
-posts.findOrFail([1, 9])                           // melempar ModelNotFoundException
+posts.findOrFail([1, 9])                           // throws ModelNotFoundException
 posts.modelKeys()                                  // [1, 2, 3]
-await posts.fresh()                                // model yang sama dibaca ulang; yang terhapus dibuang
-posts.toQuery().update({ title: "x" })             // where "posts"."id" in (...); melempar untuk class model campuran
+await posts.fresh()                                // the same models read again; deleted ones are dropped
+posts.toQuery().update({ title: "x" })             // where "posts"."id" in (...); throws for mixed model classes
 posts.makeHidden("body").append("excerpt").toArray()
 ```
 
@@ -27,16 +27,32 @@ posts.makeHidden("body").append("excerpt").toArray()
 posts.contains(2)                    // key
 posts.contains(post)                 // model
 posts.contains(p => p.id > 2)        // callback
-posts.contains("title", "Hi")        // atribut dan nilai
-posts.contains("id", ">", 1)         // atribut, operator, nilai
+posts.contains("title", "Hi")        // attribute and value
+posts.contains("id", ">", 1)         // attribute, operator, value
 posts.doesntContain(9)
 
-posts.diff(others)                   // dibandingkan per primary key
+posts.diff(others)                   // compared by primary key
 posts.intersect(others)
 posts.only([1, 2])
 posts.merge(others)
-posts.getDictionary()                // KObject berkunci primary key
+posts.getDictionary()                // a KObject keyed by primary key
 ```
+
+## unique, except, and results that are not models
+
+Like Eloquent, `unique()` and `except` work by primary key. `unique(key)` with a field or callback is `Collection`'s `unique`.
+
+```ts
+posts.unique()                       // one model per primary key
+posts.except([1, 2])                 // without the models with these keys
+posts.unique("title")                // by field
+
+posts.map(post => post)              // Models: every result is a model
+posts.map(post => post.title)        // Collection
+posts.pluck("title")                 // Collection
+```
+
+`map` returns `Models` only when every result is a model. `flatMap`, `pluck`, `indexes` (Laravel's `keys`), `zip`, `collapse`, `flatten` and `pad` always return a `Collection`. `pluck(field, keyField)` returns a `KObject`.
 
 ## Hiding and appending attributes
 
@@ -51,7 +67,7 @@ import { Model, Models } from "fluent-ts"
 
 class PostCollection extends Models<Post> {
     titles() {
-        return Array.from(this, post => post.title)
+        return this.pluck("title")
     }
 }
 
@@ -69,8 +85,8 @@ class Post extends Model {
 
 :::caution[Differences from Laravel]
 - `find` with a callback keeps JavaScript's behaviour (`undefined` when nothing matches). With a key it returns `null`, like `Model.find`.
-- `unique` and `except` are **not** overridden: `KArray` already defines both (by value and by field), so they do not compare primary keys. Use `only`, `diff` or `getDictionary`.
-- `filter`, `slice` and the like return `Models` (array species), and `map` too, even when the callback returns something that is not a model. Call `modelKeys` and the other model methods only on lists of models.
+- `Models` has no `toBase()` yet; `Collection.from(models)` gives a base collection.
+- `filter`, `slice` and the like still return `Models`.
 - `fresh` accepts the relations argument but ignores it until relationships exist (phase 5). `load`, `loadMissing`, `loadCount` and friends wait for that phase too.
 - `getDictionary` is a `KObject`, and JavaScript orders integer-like keys ascending (PHP keeps insertion order).
 :::

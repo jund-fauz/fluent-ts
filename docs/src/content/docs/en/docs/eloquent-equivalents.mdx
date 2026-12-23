@@ -30,7 +30,7 @@ This table maps common Eloquent usage to fluent-ts. Only what is built (phases 0
 | `Model::unguarded(fn)` | `Model.unguarded(() => ...)` (only inside the function) |
 | `Model::shouldBeStrict()` | `Model.shouldBeStrict()` |
 | `$query->cursor()`, `->lazy()` | `for await (const row of query.cursor())`, `query.lazy()` |
-| `Collection` | `KArray` (j-kompact) |
+| `Collection` | `Collection` |
 | keyed `Collection` | `KObject` |
 | `Eloquent\Collection` | `Models` |
 | `Carbon` | `Temporal.ZonedDateTime` |

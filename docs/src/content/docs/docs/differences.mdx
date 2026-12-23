@@ -40,11 +40,10 @@ Default fluent-ts mengikuti Laravel. Halaman ini mengumpulkan yang **tidak bisa*
 ## Collection (fase 4)
 
 :::caution[Beda dari Laravel]
-- **`Collection` Laravel adalah `KArray`** dari [j-kompact](https://jsr.io/@jund-fauz/j-kompact), dan hasil berkunci (`pluck(kolom, kunci)`) adalah `KObject`. `KArray` turunan `Array`, tetapi method yang namanya sama bisa berbeda perilaku (`where`, `sort`, `cut` yang berbasis satu).
+- **`Collection`** turunan `KArray` dari [j-kompact](https://jsr.io/@jund-fauz/j-kompact), jadi ia daftar berindeks: hasil `filter`, `where`, dan `except` dinomori ulang dari 0. Hasil berkunci (`pluck(kolom, kunci)`, `groupBy`, `keyBy`) adalah `KObject` (`Collection` berkunci segera hadir). Lewat referensi bertipe `KArray`, `where`, `max`, dan `min` bertipe seperti `KArray` walau perilakunya Laravel. Lihat [Collection](/docs/collections/).
 - **`returnPlainObject`** mengembalikan array dan objek biasa. Type-nya harus diberi tahu lewat `FluentConfig` (`bun fluent config:types`).
 - **`Models.find` dengan callback** berperilaku seperti `Array.prototype.find` (`undefined` kalau tidak ada). Dengan key, hasilnya `null`.
-- **`Models.unique` dan `except`** tidak dibandingkan per primary key, karena `KArray` sudah punya method itu. Pakai `only`, `diff`, atau `getDictionary`.
-- **`filter`, `slice`, dan `map` pada `Models`** mengembalikan `Models`, juga kalau isinya bukan model.
+- **`Models`** belum punya `toBase()`. `map` (kalau ada hasil yang bukan model), `flatMap`, `pluck`, `indexes`, `zip`, `collapse`, `flatten`, dan `pad` mengembalikan `Collection`.
 - **`getDictionary`** adalah `KObject`: JavaScript mengurutkan key bilangan bulat naik.
 - **`Models.fresh`** menerima argumen relasi tetapi mengabaikannya sampai ada relasi (fase 5).
 :::

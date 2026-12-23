@@ -71,8 +71,8 @@ export const id = {
       {
         phase: '4',
         title: 'Collection',
-        body: 'Hasil query berupa KArray (array dengan method koleksi), dan hasil model berupa Models, padanan Eloquent Collection.',
-        items: ['KArray dan KObject dari j-kompact', 'returnPlainObject dan FluentConfig', 'Models: find, modelKeys, fresh, toQuery', 'contains, diff, only, merge'],
+        body: 'Hasil query berupa Collection (array dengan method seperti Collection Laravel), dan hasil model berupa Models, padanan Eloquent Collection.',
+        items: ['Collection dan collect() seperti Laravel', 'returnPlainObject dan FluentConfig', 'Models: find, modelKeys, fresh, toQuery', 'contains, diff, only, merge'],
         link: '/docs/collections/',
       },
     ],

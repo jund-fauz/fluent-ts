@@ -30,7 +30,7 @@ Tabel ini memetakan yang sering dipakai di Eloquent ke fluent-ts. Hanya hal yang
 | `Model::unguarded(fn)` | `Model.unguarded(() => ...)` (hanya di dalam fungsi) |
 | `Model::shouldBeStrict()` | `Model.shouldBeStrict()` |
 | `$query->cursor()`, `->lazy()` | `for await (const row of query.cursor())`, `query.lazy()` |
-| `Collection` | `KArray` (j-kompact) |
+| `Collection` | `Collection` |
 | keyed `Collection` | `KObject` |
 | `Eloquent\Collection` | `Models` |
 | `Carbon` | `Temporal.ZonedDateTime` |

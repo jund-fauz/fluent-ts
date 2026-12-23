@@ -40,11 +40,10 @@ fluent-ts defaults follow Laravel. This page collects what **cannot** (or delibe
 ## Collections (phase 4)
 
 :::caution[Differences from Laravel]
-- **Laravel's `Collection` is a `KArray`** from [j-kompact](https://jsr.io/@jund-fauz/j-kompact), and keyed results (`pluck(column, key)`) are a `KObject`. `KArray` extends `Array`, but methods with the same name can behave differently (`where`, `sort`, the one-based `cut`).
+- **`Collection`** extends `KArray` from [j-kompact](https://jsr.io/@jund-fauz/j-kompact), so it is an indexed list: the results of `filter`, `where` and `except` are renumbered from 0. Keyed results (`pluck(column, key)`, `groupBy`, `keyBy`) are a `KObject` (a keyed `Collection` is coming soon). Through a `KArray`-typed reference, `where`, `max` and `min` are typed like `KArray` although they behave like Laravel. See [Collections](/en/docs/collections/).
 - **`returnPlainObject`** returns plain arrays and objects. The types must be told through `FluentConfig` (`bun fluent config:types`).
 - **`Models.find` with a callback** behaves like `Array.prototype.find` (`undefined` when nothing matches). With a key, the result is `null`.
-- **`Models.unique` and `except`** do not compare primary keys, because `KArray` already has those methods. Use `only`, `diff` or `getDictionary`.
-- **`filter`, `slice` and `map` on `Models`** return `Models`, even when the items are not models.
+- **`Models`** has no `toBase()` yet. `map` (when a result is not a model), `flatMap`, `pluck`, `indexes`, `zip`, `collapse`, `flatten` and `pad` return a `Collection`.
 - **`getDictionary`** is a `KObject`: JavaScript orders integer-like keys ascending.
 - **`Models.fresh`** accepts the relations argument but ignores it until relationships exist (phase 5).
 :::

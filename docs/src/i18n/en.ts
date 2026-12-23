@@ -73,8 +73,8 @@ export const en: Copy = {
       {
         phase: '4',
         title: 'Collections',
-        body: 'Query results are a KArray (an array with collection methods), and model results are Models, the Eloquent Collection counterpart.',
-        items: ['KArray and KObject from j-kompact', 'returnPlainObject and FluentConfig', 'Models: find, modelKeys, fresh, toQuery', 'contains, diff, only, merge'],
+        body: 'Query results are a Collection (an array with the methods of Laravel collections), and model results are Models, the Eloquent Collection counterpart.',
+        items: ['Collection and collect() like Laravel', 'returnPlainObject and FluentConfig', 'Models: find, modelKeys, fresh, toQuery', 'contains, diff, only, merge'],
         link: '/en/docs/collections/',
       },
     ],

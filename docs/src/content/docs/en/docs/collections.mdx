@@ -1,26 +1,63 @@
 ---
-title: "Collections (KArray and KObject)"
-description: "Query results as KArray and KObject from j-kompact, the returnPlainObject option, and FluentConfig."
+title: "Collections"
+description: "Laravel-like Collection for query results, collect(), returnPlainObject, and FluentConfig."
 ---
 import Since from '../../../../components/Since.astro'
 
 <Since phase={4} lang="en" />
 
-Where Laravel returns a `Collection`, fluent-ts returns a `KArray` from [j-kompact](https://jsr.io/@jund-fauz/j-kompact): the result of `get`, `all`, `find([...])`, `findMany` and `pluck`. `KArray` extends `Array`, so `for...of`, spread and every array method keep working. Keyed results (`pluck(column, key)`) are a `KObject`. A single row stays a plain object.
+Where Laravel returns an `Illuminate\Support\Collection`, fluent-ts returns a `Collection`: the result of `DB.table(...).get()`, `pluck`, the `collection`/`AsCollection`/`AsEncryptedCollection` casts, and `collect()`. Model queries return its subclass, [`Models`](/en/docs/models-collection/).
+
+`Collection` extends `KArray` from [j-kompact](https://jsr.io/@jund-fauz/j-kompact) (j-kompact `^0.14.0` is required), and `KArray` extends `Array`. So `for...of`, spread, every array method and every `KArray` method keep working. Keyed results (`pluck(column, key)`, `groupBy`, `keyBy`) are a `KObject`. A single row stays a plain object.
 
 ```ts
-const names = await User.pluck("name")             // KArray saat runtime
+import { collect, Collection } from "fluent-ts"    // or from "fluent-ts/array"
+
+const rows = await DB.table("orders").get()        // Collection<Row>
+rows.where("total", ">", 10).sortByDesc("total").pluck("customer")
+rows.where("status", "paid")                       // every match, compared with ==
+rows.groupBy("status")                             // a KObject of Collections
+rows.sum("total")                                  // number
+rows.sum("total", { needPrecision: true })         // exact decimal string
+rows.max("total")                                  // null when empty
+collect([1, 2, 2, null]).unique()                  // a new Collection: [1, 2, null]
+
 const byId = await User.pluck("name", "id")        // KObject: byId[1], byId.get("1")
 JSON.stringify(byId)                               // '{"1":"Jundi"}'
-
-for (const name of names) console.log(name)        // array biasa
-names.unique()                                     // method KArray
 ```
 
-Import `KArray` and `KObject` from their own package when you need to check for them: `import { KArray, KObject } from "@jund-fauz/j-kompact"`. Importing j-kompact adds the methods `asKArray`, `lazyFlat` and `delete` to `Array.prototype`.
+`collect(items)` takes an array, an iterable or an array-like. `null` and `undefined` give an empty collection, and a string counts as one item.
+
+:::note[Keyed collections: coming soon]
+For now keyed results stay a `KObject`. A keyed `Collection` at `fluent-ts/object` is coming soon.
+:::
+
+## Field-based methods
+
+Methods that read a field of each item take a field name, a dotted path (`"author.name"`) or, for most of them, a `(value, index)` callback. They all live on `Collection`, not on `KArray`:
+
+| Group | Methods |
+|---|---|
+| Filtering | `where` (`(key)`, `(key, value)`, `(key, operator, value)` or a callback), `whereStrict`, `whereIn`, `whereInStrict`, `whereNotIn`, `whereNotInStrict`, `whereBetween`, `whereNotBetween`, `whereNull`, `whereNotNull`, `filter()` without a callback (drops falsy items), `unique(key?, strict?)`, `duplicates(key?)`, `except(keys)` |
+| Finding | `firstWhere`, `firstOrFail`, `sole`, `hasMany`, `hasSole`, `everyWhere`, `contains`, `containsStrict`, `doesntContain` |
+| Aggregates | `sum`, `max`, `min`, `avg`/`average`, `median`, `mode`, `countBy` |
+| Grouping and ordering | `pluck`, `groupBy`, `keyBy`, `partition`, `sortBy`, `sortByDesc`, `implode(key, glue)` |
+
+Values are compared loosely with `==` (PHP's `==`), unless the method is a strict one.
+
+The pure array methods (`chunk`, `take`, `skip`, `zip`, `flatten`, `pad`, `random`, ...) and the value forms (`avg()`, `median()`, `mode()`, `countBy()`, `duplicates()`, `contains(value)`, `implode(glue)`) come from `KArray`; see the j-kompact README. `sort()` without arguments sorts numbers numerically and strings with `localeCompare`, unlike `Array.prototype.sort()`.
+
+Importing j-kompact adds the methods `asKArray`, `lazyFlat` and `delete` to `Array.prototype`.
 
 :::caution[Differences from Laravel]
-`KArray` is not a Laravel `Collection`: methods with the same name can behave differently (`where`, `sort`, the one-based `cut`). See the j-kompact README. `sort()` without arguments sorts numbers numerically and strings with `localeCompare`, unlike `Array.prototype.sort()`.
+- A `Collection` is a list, so its keys are indexes. `except(keys)` removes indexes, and the results of `filter`, `where`, `except`, ... are renumbered from 0 (Laravel keeps the keys). Data with string keys is a `KObject`, and JavaScript orders integer keys ascending.
+- `sum(..., { needPrecision: true })` returns an exact decimal string; Laravel has no such option.
+- `mode()` returns a `KArray` of values, and `partition` returns a `Collection` of two collections.
+- `KArray`'s `cut` is one-based.
+:::
+
+:::caution[Through a KArray-typed reference]
+`where`, `max` and `min` carry one extra overload in `KArray`'s shape, so that a `Collection` stays a `KArray` for TypeScript. A call on a `Collection` always uses the Laravel form. Through a variable typed as `KArray`, the types are `KArray`'s (`where(key, val): T | undefined`, `max(): number`) while the behaviour is still Laravel's. `KArray` also has its own forms of `unique` and `except` (they change the array in place), but on a `Collection` the Laravel versions run. Keep query results typed as `Collection`, not `KArray`.
 :::
 
 ## Plain arrays and objects: returnPlainObject
@@ -30,37 +67,37 @@ To get plain arrays and objects, turn on `returnPlainObject` on the connection, 
 ```ts
 DB.addConnection(new BunDriver(url), "default", { returnPlainObject: true })
 
-await DB.table("users").options({ returnPlainObject: true }).get()   // array biasa
+await DB.table("users").options({ returnPlainObject: true }).get()   // plain array
 ```
 
 TypeScript cannot read that runtime option, so tell it with a declaration file. `bun fluent config:types` writes it to `src/fluent.d.ts` (`--path` to change it):
 
 ```sh
-bun fluent config:types --plain   # semua koneksi memakai returnPlainObject
-bun fluent config:types --mixed   # hanya sebagian koneksi atau query
+bun fluent config:types --plain   # every connection uses returnPlainObject
+bun fluent config:types --mixed   # only some connections or queries
 ```
 
 ```ts
-// src/fluent.d.ts, ditulis oleh --plain
+// src/fluent.d.ts, written by --plain
 import "fluent-ts"
 
 declare module "fluent-ts" {
     interface FluentConfig {
-        returnPlainObject: true                    // --mixed menulis boolean
+        returnPlainObject: true                    // --mixed writes boolean
     }
 }
 ```
 
 | Declaration | List (`CollectionResult<T>`) | Keyed (`KeyedResult<T>`) |
 | --- | --- | --- |
-| none (default) | `KArray<T>` | `KObject<T>` |
+| none (default) | `Collection<T>` | `KObject<T>` |
 | `true` | `T[]` | `Record<string, T>` |
-| `boolean` | `KArray<T> \| T[]` | `KObject<T> \| Record<string, T>` |
+| `boolean` | `Collection<T> \| T[]` | `KObject<T> \| Record<string, T>` |
 
-With `boolean`, array methods work directly, but a `KArray` or `KObject` method needs narrowing: `if (users instanceof KArray) users.unique()`.
+With `boolean`, array methods work directly, but a `Collection` or `KObject` method needs narrowing: `if (users instanceof Collection) users.pluck("name")`.
 
 :::caution[Keep the declaration in step with the option]
-With `returnPlainObject: true` and no declaration, the types still say `KArray` while the values are plain arrays, and `KArray` methods fail at runtime. The `.d.ts` file changes nothing at runtime.
+With `returnPlainObject: true` and no declaration, the types still say `Collection` while the values are plain arrays, and `Collection` methods fail at runtime. The `.d.ts` file changes nothing at runtime.
 :::
 
 `config:types` refuses to overwrite an existing file unless you pass `--force`. See [CLI](/en/docs/cli/).

@@ -16,7 +16,7 @@ fluent-ts is built in phases, and each phase is tested against real databases be
 | Query builder (select, where, join, union, aggregates, chunk/lazy, insert, upsert, update, delete, locks, pagination) | 1 | Done |
 | Model core (find, save, create, update, delete, mass assignment, timestamps, change tracking) | 2 | Done |
 | Casts, accessors and mutators, serialization (`hidden`, `appends`) | 3 | Done |
-| Collections: `KArray`/`KObject` and `Models` | 4 | Done (see the limits below) |
+| Collections: `Collection`/`KObject` and `Models` | 4 | Done (see the limits below) |
 | Google Sheets driver | 4b | Coming soon |
 | Relationships and eager loading | 5 | Coming soon |
 | Scopes and soft deletes | 6 | Coming soon |
@@ -49,7 +49,8 @@ Features that MySQL and MariaDB do not both have are listed one by one, and anyt
 - `saveQuietly`, `updateQuietly` and `deleteQuietly` are the same as their normal versions until there are events (phase 7).
 - `forceDelete()` is the same as `delete()` until there are soft deletes (phase 6).
 - `push()` is the same as `save()` until there are relationships (phase 5), and `preventLazyLoading` is only stored for that phase.
-- `unique` and `except` on `Models` do not compare primary keys. See [The `Models` collection](/en/docs/models-collection/).
+- Keyed results are still a `KObject`; a keyed `Collection` (`fluent-ts/object`) is coming soon.
+- `Models` has no `toBase()` yet. See [The `Models` collection](/en/docs/models-collection/).
 - Mass assignment does not check whether a column exists in the table (Laravel does that through a schema query).
 
 ## Difference from the README
