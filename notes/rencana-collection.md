@@ -249,3 +249,4 @@ SemVer:
   - Q6 `toSorted`/`toReversed`/`with`/`toSpliced` tetap di `KArray`; Q7 helper j-kompact 0.14.0 membuat hasil dengan constructor `this`;
   - Q8 `Models.unique()`/`Models.except()` di-override per primary key seperti Eloquent (sekaligus menjawab soal A fase 4: opsi c); Q9 `Models.map` tetap `Models`;
   - Q10 overload bayangan untuk `where`/`max`/`min` (tanpa penekan type); Q11 langkah 1 dan 3 digabung.
+- Pengguna 2026-12-23 (lanjutan): file di `src/Support/Array/Collection.ts` dan `src/Support/Object/Collection.ts`, kedua class bernama `Collection` (seperti Laravel). `import { Collection } from 'fluent-ts'` = versi array; subpath `'fluent-ts/array'` (array) dan `'fluent-ts/object'` (berkunci) lewat `exports` di package.json. Versi berkunci dikerjakan setelah Collection array.
