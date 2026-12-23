@@ -28,6 +28,10 @@ Status: rancangan, belum dikodekan. Keputusan final ditulis sebagai decision bar
   - baris selalu dicari lewat primary key tepat sebelum menulis, tidak pernah lewat nomor baris yang diingat;
   - bentrok dicek per baris yang disentuh, bukan lewat versi file Drive. Versi file berubah setiap ada editan apa pun, jadi terlalu sering bentrok;
   - baris tanpa `id` ikut terbaca, tapi tidak bisa di-update atau dihapus.
+- **Bentrok dicek per sel** (permintaan pengguna 2026-12-23, menggantikan pengecekan per baris):
+  - `update`/`save` hanya menulis sel yang berubah (atribut dirty), tidak menimpa satu baris penuh;
+  - bentrok hanya kalau sel yang sama sudah diubah orang sejak dibaca. Pembandingnya nilai asli model (`getOriginal`) dengan nilai sel sekarang. Editan orang di sel lain pada baris yang sama tetap aman dan tidak tertimpa;
+  - `delete` menghapus semua sel, jadi bentroknya dicek di semua sel baris itu.
 - **Opsi force** (permintaan pengguna 2026-12-23): kalau bentrok, commit ditolak secara default, tapi harus ada opsi untuk tetap menimpa. Usulan, nama belum disetujui: `{ force: true }` di `save`/`update`/`delete` dan di `DB.transaction(cb, { force: true })`, plus default per koneksi. Mode primary key tetap mencari baris lewat id. Mode nomor baris langsung menulis ke nomor itu.
 - **Dua mode identitas baris** (usulan pengguna 2026-12-23): lewat primary key (default) atau lewat nomor baris. Usulan: konstanta khusus di `static primaryKey`, nama belum disetujui (`ROW_NUMBER` / `SHEET_ROW` / `ROW`). Mode nomor baris memakai default hapus `'clear'`, isi baris dicek sebelum menulis, dan nomor baris model yang sudah dimuat disesuaikan setelah `'remove'`.
 - **Pilihan untuk `'clear'`:** kosongkan baris, atau hapus baris lalu benerin formula baris di bawahnya. Formula baris yang dihapus ditulis ulang apa adanya ke posisi yang sama. Kalau ada formula lain yang menunjuk baris itu, jatuh ke `'clear'`.
