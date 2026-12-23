@@ -70,8 +70,13 @@ Selesai 2026-12-20, lihat [0017](decisions/0017-cast-accessor-serialisasi-fase-3
 ## Fase 4: Collection
 
 - [ ] `Collection` dengan method Laravel yang umum: `map`, `filter`, `reject`, `pluck`, `keyBy`, `groupBy`, `sortBy`, `first`, `last`, `contains`, `sum`, `avg`, `each`, `chunk`, `unique`, `values`, `toArray`, `toJSON`, dan lainnya.
-- [ ] `EloquentCollection`: `find`, `modelKeys`, `load`, `loadMissing`, `loadCount`, `fresh`, `makeHidden`, `toQuery`, `except`, `only`, `diff`, `intersect`.
+- [x] `Models` (padanan `EloquentCollection`, 2026-12-21, [0020](decisions/0020-models-collection.md)): `find`, `findOrFail`, `modelKeys`, `fresh`, `toQuery`, `getDictionary`, `makeVisible`/`makeHidden`/`mergeVisible`/`mergeHidden`/`setVisible`/`setHidden`, `append`/`setAppends`/`withoutAppends`, `toArray`/`toJSON`, `contains`, `doesntContain`, `diff`, `intersect`, `only`, `merge`.
+- [ ] `Models`: `load`, `loadMissing`, `loadCount`, dan kawan-kawan menunggu relasi (fase 5). `unique` dan `except` per primary key **tidak dibuat** karena bentrok dengan `KArray` (menunggu keputusan pengguna, lihat 0020).
 - [x] `get()` mengembalikan koleksi: **diputuskan `KArray` dari j-kompact**, hasil berkunci `KObject`, opsi `returnPlainObject` ([0011](decisions/0011-collection-karray.md)). Method `Collection` Laravel di atas tidak dibuat ulang; method khusus koleksi model masih perlu diputuskan tempatnya.
+
+## Fase 4b: Driver Google Sheets
+
+Disisipkan sebelum fase 5 karena driver MariaDB dan PostgreSQL sudah siap (keputusan pengguna 2026-12-23). Olah data dan CRUD lewat driver di fluent-ts; urusan tampilan (format, merge, warna) jadi library terpisah nanti. REST API lewat `fetch`, login service account (default), OAuth (access/refresh token), dan API key (hanya baca). Rincian desain menunggu decision baru (transaksi di level aplikasi, cara hapus baris yang punya formula).
 
 ## Fase 5: Relasi
 
@@ -112,6 +117,10 @@ Selesai 2026-12-20, lihat [0017](decisions/0017-cast-accessor-serialisasi-fase-3
 - [ ] `DB.listen`, log query, `whenQueryingForLongerThan`.
 - [ ] API Resource (`JsonResource`, `ResourceCollection`). Ini fitur Laravel di luar Eloquent; **❓ keputusan** apakah masuk lingkup.
 - [ ] Dokumentasi: tabel padanan "Eloquent → fluent-ts", termasuk semua titik ⚠.
+
+## Setelah semua fase: website dokumentasi
+
+Permintaan pengguna 2026-12-23: website dokumentasi seperti laravel.com/docs, dikerjakan bertahap per fase (bukan setelah semua fase). Rinciannya di [rencana-website-dokumentasi.md](rencana-website-dokumentasi.md).
 
 ## Yang sengaja tidak disamakan
 

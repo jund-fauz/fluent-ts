@@ -25,7 +25,8 @@ export type AnyBuilder = Builder<any, any>
  */
 export interface FluentConfig {}
 
-type PlainSetting = FluentConfig extends { returnPlainObject: infer P } ? P : false
+/** The `returnPlainObject` setting `FluentConfig` declares: `true`, `false` (not declared) or `boolean`. */
+export type PlainSetting = FluentConfig extends { returnPlainObject: infer P } ? P : false
 
 /**
  * A list result, Laravel's Collection: a `KArray` (decision 0011), or a plain array when

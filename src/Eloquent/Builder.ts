@@ -11,6 +11,7 @@ import { RecordsNotFoundException } from "../Query/Exceptions.ts"
 import { ModelNotFoundException } from "./Exceptions.ts"
 import type { CastType } from "./Casts/CastsAttributes.ts"
 import type { Attributes, Model } from "./Model.ts"
+import type { Models, ModelsResult } from "./Models.ts"
 
 /**
  * The arguments of `where`, typed per column. Like Laravel, with three arguments the second one is an
@@ -77,8 +78,14 @@ export class Builder<T extends Model> extends QueryBuilder<T, ModelWhereArgs<T>>
         return this.model.newInstance(attributes).setConnection(this.connection.getName())
     }
 
-    hydrate(rows: Row[]): CollectionResult<T> {
-        return this.collect(rows.map(row => this.model.newFromBuilder(row, this.connection.getName())))
+    /** Models for rows, as `Models` (or an array with `returnPlainObject`), like Laravel's `hydrate`. */
+    hydrate(rows: Row[]): ModelsResult<T> {
+        return this.collectModels(rows.map(row => this.model.newFromBuilder(row, this.connection.getName())))
+    }
+
+    /** Hydrates the rows of a raw `select`, like Laravel's `fromQuery`. */
+    async fromQuery(query: string, bindings: unknown[] = []): Promise<ModelsResult<T>> {
+        return this.hydrate(await this.connection.select(query, bindings))
     }
 
     // Wheres
@@ -94,17 +101,17 @@ export class Builder<T extends Model> extends QueryBuilder<T, ModelWhereArgs<T>>
 
     // Reading
 
-    override async get(columns: Column[] = ['*']): Promise<CollectionResult<T>> {
+    override async get(columns: Column[] = ['*']): Promise<ModelsResult<T>> {
         return this.hydrate(await this.getRows(columns))
     }
 
-    getModels(columns: Column[] = ['*']): Promise<CollectionResult<T>> {
+    getModels(columns: Column[] = ['*']): Promise<ModelsResult<T>> {
         return this.get(columns)
     }
 
-    override find(id: unknown[], columns?: Column[]): Promise<CollectionResult<T>>
+    override find(id: unknown[], columns?: Column[]): Promise<ModelsResult<T>>
     override find(id: unknown, columns?: Column[]): Promise<T | null>
-    override async find(id: unknown, columns: Column[] = ['*']): Promise<T | CollectionResult<T> | null> {
+    override async find(id: unknown, columns: Column[] = ['*']): Promise<T | ModelsResult<T> | null> {
         if (Array.isArray(id)) {
             return this.findMany(id, columns)
         }
@@ -112,14 +119,14 @@ export class Builder<T extends Model> extends QueryBuilder<T, ModelWhereArgs<T>>
         return this.whereKey(id).first(columns)
     }
 
-    async findMany(ids: unknown[], columns: Column[] = ['*']): Promise<CollectionResult<T>> {
-        return ids.length === 0 ? this.collect<T>([]) : this.whereKey(ids).get(columns)
+    async findMany(ids: unknown[], columns: Column[] = ['*']): Promise<ModelsResult<T>> {
+        return ids.length === 0 ? this.collectModels([]) : this.whereKey(ids).get(columns)
     }
 
     /** Throws `ModelNotFoundException` when the model, or any of the models, is missing. */
-    findOrFail(id: unknown[], columns?: Column[]): Promise<CollectionResult<T>>
+    findOrFail(id: unknown[], columns?: Column[]): Promise<ModelsResult<T>>
     findOrFail(id: unknown, columns?: Column[]): Promise<T>
-    async findOrFail(id: unknown, columns: Column[] = ['*']): Promise<T | CollectionResult<T>> {
+    async findOrFail(id: unknown, columns: Column[] = ['*']): Promise<T | ModelsResult<T>> {
         if (Array.isArray(id)) {
             const ids = [...new Set(id)]
             const models = await this.findMany(ids, columns)
@@ -366,6 +373,11 @@ export class Builder<T extends Model> extends QueryBuilder<T, ModelWhereArgs<T>>
         }
 
         return query as unknown as QueryBuilder
+    }
+
+    /** A list of models as `Models` (the model's `newCollection`), or the array itself with `returnPlainObject`. */
+    protected collectModels(models: T[]): ModelsResult<T> {
+        return (this.returnsPlainObjects() ? models : this.model.newCollection(models)) as ModelsResult<T>
     }
 
     protected addWhereMap(attributes: Row): this {

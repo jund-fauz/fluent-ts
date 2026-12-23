@@ -97,6 +97,11 @@ export abstract class AbstractPaginator<T> implements Iterable<T> {
         return this.path
     }
 
+    /** Laravel's `getCollection`: the page's items as the query returned them (`Models` for a model query). */
+    getCollection(): T[] {
+        return this.list
+    }
+
     items(): T[] {
         return [...this.list]
     }

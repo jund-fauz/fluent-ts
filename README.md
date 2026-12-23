@@ -40,6 +40,7 @@ const page = await User.where("name", "like", "J%").paginate(15)
 - [Models](#models)
 - [Casts, accessors and serialization](#casts-accessors-and-serialization)
 - [Collections: KArray and KObject](#collections-karray-and-kobject)
+- [Models collection](#models-collection)
 - [Transactions](#transactions)
 - [CLI](#cli)
 - [Differences from Laravel](#differences-from-laravel)
@@ -162,7 +163,7 @@ from the database.
 
 ```ts
 const post = await Post.find(1)                    // Post | null
-const posts = await Post.find([1, 2])              // KArray<Post>
+const posts = await Post.find([1, 2])              // Models<Post>
 await Post.findOrFail(1)                           // throws ModelNotFoundException
 await Post.where("title", "like", "%bun%").latest().first()
 await Post.firstWhere("title", "Hello")
@@ -305,6 +306,41 @@ arrays, and KArray methods fail at runtime.
 
 Importing j-kompact adds the methods `asKArray`, `lazyFlat` and `delete` to `Array.prototype`.
 
+## Models collection
+
+A model query returns a `Models` where Laravel returns an Eloquent Collection: `get`, `all`, `find([...])`,
+`findMany`, `findOrFail([...])`, `hydrate`, `fromQuery`, the chunks of `chunk`/`each`, and the items of a
+paginator (`getCollection()`). `Models<M>` extends `KArray<M>`, so it is an array with every KArray method
+(see [Collections](#collections-karray-and-kobject)), plus the Eloquent Collection methods below. With
+`returnPlainObject` the results stay plain arrays (type `ModelsResult<T>`, which follows `FluentConfig` like
+`CollectionResult`). `newCollection(models)` on a model is the hook: override it to return a `Models` subclass.
+
+```ts
+const posts = await Post.orderBy("id").get()       // Models<Post>
+posts.find(2)                                      // the Post with key 2, or null
+posts.find(post => post.title === "Hi")            // a callback is Array.prototype.find: Post | undefined
+posts.find([1, 2])                                 // Models<Post>
+posts.findOrFail([1, 9])                           // throws ModelNotFoundException
+posts.modelKeys()                                  // [1, 2, 3]
+await posts.fresh()                                // the same models read again; deleted ones are left out
+posts.toQuery().update({ title: "x" })             // where id in (...); throws for mixed model classes
+posts.makeHidden("body").append("excerpt").toArray()
+posts.contains(2) // or a model, or a callback, or ("title", "Hi"), or ("id", ">", 1)
+posts.diff(others) // intersect, only([1, 2]), merge(others): compared by primary key
+```
+
+Also: `findOrFail`, `getDictionary` (a `KObject` by key), `makeVisible`, `mergeVisible`, `mergeHidden`,
+`setVisible`, `setHidden`, `setAppends`, `withoutAppends`, `doesntContain`, `toJSON`.
+
+⚠ Differences from Laravel:
+- `find` with a callback keeps JavaScript's behaviour (`undefined` when nothing matches); with a key it returns
+  `null` when missing, like `Model.find`.
+- `unique` and `except` are **not** overridden: `KArray` already defines them (by value and by field), so they
+  do not compare primary keys. Use `only`, `diff`, or `getDictionary` for that.
+- `filter`/`slice` and the like return `Models` (array species), and `map` too, even when the callback returns
+  something that is not a model; call `modelKeys` and the other model methods only on lists of models.
+- `fresh` accepts the relations argument but ignores it until relations exist (phase 5); `load*` come then too.
+
 ## Transactions
 
 ```ts
@@ -348,6 +384,12 @@ things cannot be the same:
 Each difference is listed in [notes/decisions](notes/decisions) with its reason.
 
 ## Development
+
+fluent-ts is developed with an AI agent. The maintainer decides the design, the API names and the scope.
+The agent writes most of the code, tests and notes, and every change is reviewed before it is merged. Each
+design decision and the reasons for it are recorded in [notes/decisions](notes/decisions).
+
+Bug reports, feature ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```bash
 bun install

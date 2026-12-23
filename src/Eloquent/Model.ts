@@ -11,6 +11,7 @@ import type { Hasher } from "../Support/Hasher.ts"
 import { temporal } from "../Support/Temporal.ts"
 import { Str } from "../Support/Str.ts"
 import { Builder } from "./Builder.ts"
+import { Models, type ModelsResult } from "./Models.ts"
 import { attributeNameOf, type Attribute } from "./Casts/Attribute.ts"
 import type { Castable, Caster, CasterClass, CastType, EnumLike, SerializesCastableAttributes } from "./Casts/CastsAttributes.ts"
 import { AsArrayObject, AsCollection, AsEncryptedArrayObject, AsEncryptedCollection } from "./Casts/ClassCasts.ts"
@@ -324,19 +325,19 @@ abstract class BaseModel {
         return new this().setConnection(connection).newQuery() as Builder<T>
     }
 
-    static all<T extends Model>(this: ModelStatic<T>, columns: Column[] = ['*']): Promise<CollectionResult<T>> {
+    static all<T extends Model>(this: ModelStatic<T>, columns: Column[] = ['*']): Promise<ModelsResult<T>> {
         return query(this).get(columns)
     }
 
-    static find<T extends Model>(this: ModelStatic<T>, id: unknown[], columns?: Column[]): Promise<CollectionResult<T>>
+    static find<T extends Model>(this: ModelStatic<T>, id: unknown[], columns?: Column[]): Promise<ModelsResult<T>>
     static find<T extends Model>(this: ModelStatic<T>, id: unknown, columns?: Column[]): Promise<T | null>
-    static find<T extends Model>(this: ModelStatic<T>, id: unknown, columns?: Column[]): Promise<T | CollectionResult<T> | null> {
+    static find<T extends Model>(this: ModelStatic<T>, id: unknown, columns?: Column[]): Promise<T | ModelsResult<T> | null> {
         return query(this).find(id, columns)
     }
 
-    static findOrFail<T extends Model>(this: ModelStatic<T>, id: unknown[], columns?: Column[]): Promise<CollectionResult<T>>
+    static findOrFail<T extends Model>(this: ModelStatic<T>, id: unknown[], columns?: Column[]): Promise<ModelsResult<T>>
     static findOrFail<T extends Model>(this: ModelStatic<T>, id: unknown, columns?: Column[]): Promise<T>
-    static findOrFail<T extends Model>(this: ModelStatic<T>, id: unknown, columns?: Column[]): Promise<T | CollectionResult<T>> {
+    static findOrFail<T extends Model>(this: ModelStatic<T>, id: unknown, columns?: Column[]): Promise<T | ModelsResult<T>> {
         return query(this).findOrFail(id, columns)
     }
 
@@ -461,6 +462,11 @@ abstract class BaseModel {
 
     newQueryWithoutScopes(): Builder<this> {
         return this.newModelQuery()
+    }
+
+    /** Laravel's `newCollection`: how a query returns its models. Override it to return a `Models` subclass. */
+    newCollection(models: Iterable<this> = []): Models<this> {
+        return Models.fromModels(models)
     }
 
     /** A new model of the same class, connection and table. */

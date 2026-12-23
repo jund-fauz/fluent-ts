@@ -1,5 +1,6 @@
 // Checked by `tsc`, never executed: each line below must be a type error.
 import { KArray } from "@jund-fauz/j-kompact"
+import type { Builder, Models } from "fluent-ts"
 import { User } from "./models.ts"
 
 export function invalidUsage() {
@@ -54,6 +55,11 @@ export async function resultTypes() {
     const unique: KArray<User> = users.unique()
     const byId = await User.pluck('name', 'id')
     const plain: Record<string, unknown> = byId.toJSON()
-    void unique, plain
+    const keys: unknown[] = users.modelKeys()
+    const one: User | null = users.find(1)
+    const callback: User | undefined = users.find(user => user.id === 1)
+    const several: Models<User> = users.find([1, 2])
+    const query: Builder<User> = users.toQuery()
+    void unique, plain, keys, one, callback, several, query
     return names
 }
