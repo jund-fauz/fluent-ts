@@ -385,6 +385,12 @@ Each difference is listed in [notes/decisions](notes/decisions) with its reason.
 
 ## Development
 
+fluent-ts is developed with an AI agent. The maintainer decides the design, the API names and the scope.
+The agent writes the code, tests and notes, and every change is reviewed before it is merged. Each design
+decision and the reasons for it are recorded in [notes/decisions](notes/decisions).
+
+Bug reports and feature ideas are welcome as [issues](https://github.com/jund-fauz/fluent-ts/issues).
+
 ```bash
 bun install
 bun test                 # tests; real MariaDB/PostgreSQL tests need .env.test.local (see .env.example)

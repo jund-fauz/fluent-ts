@@ -386,6 +386,12 @@ Setiap perbedaan dicatat di [notes/decisions](notes/decisions) beserta alasannya
 
 ## Pengembangan
 
+fluent-ts dikembangkan dengan bantuan agen AI. Desain, nama API, dan cakupan ditentukan oleh maintainer.
+Agen menulis kode, tes, dan catatan, dan setiap perubahan ditinjau sebelum di-merge. Setiap keputusan desain
+beserta alasannya dicatat di [notes/decisions](notes/decisions).
+
+Laporan bug dan ide fitur silakan dikirim lewat [issue](https://github.com/jund-fauz/fluent-ts/issues).
+
 ```bash
 bun install
 bun test                 # tes; tes MariaDB/PostgreSQL asli butuh .env.test.local (lihat .env.example)
