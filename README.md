@@ -39,7 +39,7 @@ const page = await User.where("name", "like", "J%").paginate(15)
 - [Query builder](#query-builder)
 - [Models](#models)
 - [Casts, accessors and serialization](#casts-accessors-and-serialization)
-- [Collections: KArray and KObject](#collections-karray-and-kobject)
+- [Collections](#collections)
 - [Models collection](#models-collection)
 - [Transactions](#transactions)
 - [CLI](#cli)
@@ -96,7 +96,7 @@ Connection options:
 
 | Option | Default | Effect |
 |---|---|---|
-| `returnPlainObject` | `false` | `true` returns plain arrays and objects instead of `KArray` and `KObject` (see [Collections](#collections-karray-and-kobject)). A query can override it with `options()` |
+| `returnPlainObject` | `false` | `true` returns plain arrays and objects instead of `Collection` and `KObject` (see [Collections](#collections)). A query can override it with `options()` |
 
 ## Query builder
 
@@ -212,7 +212,7 @@ class Post extends Model {
         price: "decimal:2",             // "19.50"
         is_featured: "bool",
         options: "array",
-        tags: AsCollection,             // a KArray, changes in place are saved
+        tags: AsCollection,             // a Collection, changes in place are saved
         secret: "encrypted",            // Laravel's payload, key from APP_KEY
         status: Status,                 // a TypeScript enum
     }
@@ -253,22 +253,60 @@ falls back to `temporal-polyfill` without installing it globally; use the export
 Laravel: `post["options.theme"] = "dark"` or `fill({ "options.theme": "dark" })` (`.` where Laravel writes `->`). The `hashed` cast
 hashes with bcrypt (or argon, `HASH_DRIVER`) through `Bun.password`, in PHP's format.
 
-## Collections: KArray and KObject
+## Collections
 
-Where Laravel returns a `Collection`, fluent-ts returns a `KArray` from
-[j-kompact](https://jsr.io/@jund-fauz/j-kompact): `get`, `all`, `find([...])`, `findMany`, `pluck`.
-`KArray` extends `Array`, so `for...of`, spread and every array method work. Keyed results
-(`pluck(column, key)`) are a `KObject`. A single row stays a plain object.
+Where Laravel returns an `Illuminate\Support\Collection`, fluent-ts returns a `Collection`:
+`DB.table(...).get()`, `pluck`, the `collection`/`AsCollection`/`AsEncryptedCollection` casts, and `collect()`.
+Model queries return its subclass `Models` (see [Models collection](#models-collection)). `Collection`
+extends `KArray` from [j-kompact](https://jsr.io/@jund-fauz/j-kompact), which extends `Array`, so
+`for...of`, spread, every array method and every `KArray` method work. Keyed results
+(`pluck(column, key)`, `groupBy`, `keyBy`) are a j-kompact `KObject`. A single row stays a plain object.
 
 ```ts
-const names = await User.pluck("name")             // KArray at runtime
+import { collect, Collection } from "fluent-ts"   // or from "fluent-ts/array"
+
+const rows = await DB.table("orders").get()        // Collection<Row>
+rows.where("total", ">", 10).sortByDesc("total").pluck("customer")
+rows.where("status", "paid")                       // every match, compared with ==
+rows.groupBy("status")                             // KObject of Collections
+rows.sum("total")                                  // 41.3
+rows.sum("total", { needPrecision: true })         // "41.3", an exact decimal string
+rows.max("total")                                  // null when empty
+collect([1, 2, 2, null]).unique()                  // a new Collection: [1, 2, null]
+
 const byId = await User.pluck("name", "id")        // KObject: byId[1], byId.get("1")
 JSON.stringify(byId)                               // '{"1":"Jundi"}'
 ```
 
-`KArray` is not a Laravel Collection: methods with the same name can work differently (`where`, `sort`,
-the one-based `cut`). See the j-kompact README. To get plain arrays and objects, set
-`returnPlainObject` on the connection, or per query:
+The methods that read a field of each item take a field name, a dotted path (`"author.name"`) or, for most
+of them, a callback `(value, index)`. They are in `Collection`, not in `KArray`:
+
+- filtering: `where` (`(key)`, `(key, value)`, `(key, operator, value)` or a callback), `whereStrict`,
+  `whereIn`, `whereInStrict`, `whereNotIn`, `whereNotInStrict`, `whereBetween`, `whereNotBetween`,
+  `whereNull`, `whereNotNull`, `filter()` without a callback (drops falsy items), `unique(key?, strict?)`,
+  `duplicates(key?)`, `except(keys)`;
+- finding: `firstWhere`, `firstOrFail`, `sole`, `hasMany`, `hasSole`, `everyWhere`, `contains`,
+  `containsStrict`, `doesntContain`;
+- aggregates: `sum`, `max`, `min`, `avg`/`average`, `median`, `mode`, `countBy`;
+- grouping and sorting: `pluck`, `groupBy`, `keyBy`, `partition`, `sortBy`, `sortByDesc`, `implode(key, glue)`.
+
+The pure array methods (`chunk`, `take`, `skip`, `zip`, `flatten`, `pad`, `random`, ...) and the value forms
+(`avg()`, `median()`, `mode()`, `countBy()`, `duplicates()`, `contains(value)`, `implode(glue)`) come from
+`KArray`; see the j-kompact README. Values are compared loosely with `==` (PHP's `==`) unless a method is strict.
+
+⚠ Differences from Laravel:
+- A `Collection` is a list, so its keys are the indexes. `except(keys)` removes indexes, and results are
+  numbered from 0 again (Laravel keeps the keys of `filter`, `where`, `except`, ...). Data with string keys
+  is a `KObject`, and JavaScript orders integer-like keys ascending.
+- `sum(..., { needPrecision: true })` returns an exact decimal string (j-kompact, big.js); Laravel has no such
+  option. `mode()` returns a `KArray` of values, `partition` a `Collection` of two collections.
+- `where`, `max` and `min` end with an extra overload in `KArray`'s shape, so that a `Collection` stays a
+  `KArray` for TypeScript. A call on a `Collection` always gets Laravel's form, but through a reference typed
+  `KArray` the types are `KArray`'s (`where(key, val): T | undefined`, `max(): number`) while the result is
+  Laravel's. The same goes for `unique` and `except`: `KArray` has its own forms (j-kompact 0.10.0) that
+  change the array in place.
+
+To get plain arrays and objects, set `returnPlainObject` on the connection, or per query:
 
 ```ts
 await DB.table("users").options({ returnPlainObject: true }).get() // a plain array
@@ -295,14 +333,14 @@ declare module "fluent-ts" {
 
 | Declaration | List (`CollectionResult<T>`) | Keyed (`KeyedResult<T>`) |
 | --- | --- | --- |
-| none (default) | `KArray<T>` | `KObject<T>` |
+| none (default) | `Collection<T>` | `KObject<T>` |
 | `true` | `T[]` | `Record<string, T>` |
-| `boolean` | `KArray<T> \| T[]` | `KObject<T> \| Record<string, T>` |
+| `boolean` | `Collection<T> \| T[]` | `KObject<T> \| Record<string, T>` |
 
-With `boolean`, array methods work directly; narrow before a KArray or KObject method:
-`if (users instanceof KArray) users.unique()`. Keep the declaration in step with the option: with
-`returnPlainObject: true` and no declaration, the types still say `KArray` while the values are plain
-arrays, and KArray methods fail at runtime.
+With `boolean`, array methods work directly; narrow before a Collection or KObject method:
+`if (users instanceof Collection) users.pluck("name")`. Keep the declaration in step with the option: with
+`returnPlainObject: true` and no declaration, the types still say `Collection` while the values are plain
+arrays, and Collection methods fail at runtime.
 
 Importing j-kompact adds the methods `asKArray`, `lazyFlat` and `delete` to `Array.prototype`.
 
@@ -310,8 +348,8 @@ Importing j-kompact adds the methods `asKArray`, `lazyFlat` and `delete` to `Arr
 
 A model query returns a `Models` where Laravel returns an Eloquent Collection: `get`, `all`, `find([...])`,
 `findMany`, `findOrFail([...])`, `hydrate`, `fromQuery`, the chunks of `chunk`/`each`, and the items of a
-paginator (`getCollection()`). `Models<M>` extends `KArray<M>`, so it is an array with every KArray method
-(see [Collections](#collections-karray-and-kobject)), plus the Eloquent Collection methods below. With
+paginator (`getCollection()`). `Models<M>` extends `Collection<M>`, so it has every Collection method
+(see [Collections](#collections)), plus the Eloquent Collection methods below. With
 `returnPlainObject` the results stay plain arrays (type `ModelsResult<T>`, which follows `FluentConfig` like
 `CollectionResult`). `newCollection(models)` on a model is the hook: override it to return a `Models` subclass.
 
@@ -327,18 +365,22 @@ posts.toQuery().update({ title: "x" })             // where id in (...); throws 
 posts.makeHidden("body").append("excerpt").toArray()
 posts.contains(2) // or a model, or a callback, or ("title", "Hi"), or ("id", ">", 1)
 posts.diff(others) // intersect, only([1, 2]), merge(others): compared by primary key
+posts.unique()                                     // one model per primary key
+posts.except([1, 2])                               // without the models with these keys
+posts.map(post => post.title)                      // a Collection; Models when every result is a model
 ```
 
 Also: `findOrFail`, `getDictionary` (a `KObject` by key), `makeVisible`, `mergeVisible`, `mergeHidden`,
 `setVisible`, `setHidden`, `setAppends`, `withoutAppends`, `doesntContain`, `toJSON`.
 
+Like Eloquent 12, `unique()` and `except` work by primary key (`unique(key)` with a field or callback is
+`Collection.unique`), `map` returns `Models` only when every result is a model, and `flatMap`, `pluck`,
+`indexes` (Laravel's `keys`), `zip`, `collapse`, `flatten` and `pad` return a base `Collection`.
+
 ⚠ Differences from Laravel:
 - `find` with a callback keeps JavaScript's behaviour (`undefined` when nothing matches); with a key it returns
   `null` when missing, like `Model.find`.
-- `unique` and `except` are **not** overridden: `KArray` already defines them (by value and by field), so they
-  do not compare primary keys. Use `only`, `diff`, or `getDictionary` for that.
-- `filter`/`slice` and the like return `Models` (array species), and `map` too, even when the callback returns
-  something that is not a model; call `modelKeys` and the other model methods only on lists of models.
+- There is no `toBase()` on `Models` yet; `Collection.from(models)` gives a base collection.
 - `fresh` accepts the relations argument but ignores it until relations exist (phase 5); `load*` come then too.
 
 ## Transactions
@@ -380,6 +422,7 @@ things cannot be the same:
 - JSON paths use `.` (`options.theme`) where Laravel writes `->`, in models and in queries. In a query, leading steps that name a table or alias of the query qualify the column (`users.options.theme`); otherwise the first step is the column. Updating a JSON path (`json_set`) is not supported yet.
 - Dates are Temporal `ZonedDateTime` values instead of Carbon; `app.timezone` is `APP_TIMEZONE` or `setTimezone()`.
 - An enum cast that gets a value the enum does not have throws `RangeError` (PHP: `ValueError`).
+- `Collection` is an array (a j-kompact `KArray`): its keys are indexes, and keyed data is a `KObject`. See [Collections](#collections).
 
 Each difference is listed in [notes/decisions](notes/decisions) with its reason.
 
