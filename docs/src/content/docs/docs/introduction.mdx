@@ -1,0 +1,52 @@
+---
+title: Pengenalan
+description: Apa itu fluent-ts, untuk siapa, dan di mana posisinya sekarang.
+---
+import Since from '../../../components/Since.astro'
+
+<Since phase={0} lang="id" />
+
+fluent-ts adalah query builder dan ORM untuk TypeScript yang bekerja seperti Eloquent milik Laravel: nama method, argumen, default, dan hasilnya sama, dengan type untuk kolom model. fluent-ts mengutamakan [Bun](https://bun.com), dan mendukung SQLite, MariaDB, dan PostgreSQL.
+
+:::caution[Pra-rilis (alpha)]
+fluent-ts belum dipublikasikan dan sedang dikembangkan aktif. API bisa berubah di versi `0.x` tanpa pemberitahuan, dan sebagian Eloquent belum ada (relasi, scope, event, migrasi). Jangan dipakai di produksi. Lihat [Status dan batas dukungan](/docs/status/).
+:::
+
+## Contoh pertama
+
+```ts
+import { DB, Model } from "fluent-ts"
+import { BunDriver } from "fluent-ts/bun"
+
+DB.addConnection(new BunDriver("sqlite://app.db"))
+
+class User extends Model {
+    static override fillable = ["name", "email"]
+
+    declare id: number
+    declare name: string
+    declare email: string
+    declare votes: number
+}
+
+const user = await User.create({ name: "Jundi", email: "jundi@example.com" })
+const top = await User.where("votes", ">", 10).orderByDesc("votes").limit(5).get()
+const page = await User.where("name", "like", "J%").paginate(15)
+```
+
+Kalau kamu pernah menulis Eloquent, kodenya akan terasa dikenal. Perbedaan terbesar: semua yang menyentuh database mengembalikan `Promise`, jadi dipanggil dengan `await`.
+
+## Cara membaca dokumentasi ini
+
+- **Pengantar** berisi pemasangan, status, dan semua [beda dari Laravel](/docs/differences/).
+- **Database** membahas koneksi, query builder, paginasi, dan transaksi.
+- **Eloquent** membahas model, cast, serialisasi, dan collection.
+- Halaman bertanda **Segera hadir** ada di rencana tetapi belum dibuat. Halamannya hanya penanda.
+- Setiap halaman fitur punya label **Sejak versi**. Karena belum ada rilis, labelnya masih menyebut fasenya.
+- Kotak **Beda dari Laravel** menandai hal yang tidak bisa sama persis dengan PHP, beserta alasannya.
+
+## Cara pengembangannya
+
+fluent-ts dikembangkan dengan agen AI. Pengelola memutuskan desain, nama API, dan lingkup. Agen menulis sebagian besar kode, tes, dan catatan, dan setiap perubahan ditinjau sebelum digabung. Setiap keputusan desain dan alasannya dicatat di folder `notes/decisions` di [repo](https://github.com/jund-fauz/fluent-ts).
+
+Laporan bug, ide fitur, dan pull request diterima. Panduannya ada di `CONTRIBUTING.md`.

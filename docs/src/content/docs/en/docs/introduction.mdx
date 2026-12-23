@@ -1,0 +1,52 @@
+---
+title: Introduction
+description: What fluent-ts is, who it is for, and where it stands today.
+---
+import Since from '../../../../components/Since.astro'
+
+<Since phase={0} lang="en" />
+
+fluent-ts is a query builder and ORM for TypeScript that works like Laravel's Eloquent: the same method names, arguments, defaults and results, with types for your models' columns. It runs on [Bun](https://bun.com) first, and supports SQLite, MariaDB and PostgreSQL.
+
+:::caution[Pre-release (alpha)]
+fluent-ts is not published yet and is under active development. The API can change in any `0.x` version without notice, and parts of Eloquent are still missing (relationships, scopes, events, migrations). Do not use it in production. See [Status and support limits](/en/docs/status/).
+:::
+
+## A first example
+
+```ts
+import { DB, Model } from "fluent-ts"
+import { BunDriver } from "fluent-ts/bun"
+
+DB.addConnection(new BunDriver("sqlite://app.db"))
+
+class User extends Model {
+    static override fillable = ["name", "email"]
+
+    declare id: number
+    declare name: string
+    declare email: string
+    declare votes: number
+}
+
+const user = await User.create({ name: "Jundi", email: "jundi@example.com" })
+const top = await User.where("votes", ">", 10).orderByDesc("votes").limit(5).get()
+const page = await User.where("name", "like", "J%").paginate(15)
+```
+
+If you have written Eloquent before, this will look familiar. The biggest difference: everything that touches the database returns a `Promise`, so you call it with `await`.
+
+## How to read these docs
+
+- **Introduction** has installation, status, and every [difference from Laravel](/en/docs/differences/).
+- **Database** covers connections, the query builder, pagination and transactions.
+- **Eloquent** covers models, casts, serialization and collections.
+- Pages marked **Coming soon** are planned but not built. They are placeholders only.
+- Every feature page has a **Since version** label. There is no release yet, so the label names the phase instead.
+- **Differences from Laravel** boxes mark what cannot be exactly the same as PHP, with the reason.
+
+## How it is developed
+
+fluent-ts is developed with an AI agent. The maintainer decides the design, the API names and the scope. The agent writes most of the code, tests and notes, and every change is reviewed before it is merged. Every design decision and its reasons are recorded in `notes/decisions` in the [repo](https://github.com/jund-fauz/fluent-ts).
+
+Bug reports, feature ideas and pull requests are welcome. See `CONTRIBUTING.md`.

@@ -1,0 +1,57 @@
+---
+title: Status and support limits
+description: What is built, which databases and runtimes are supported, and the known limits.
+---
+import Since from '../../../../components/Since.astro'
+
+<Since phase={0} lang="en" />
+
+fluent-ts is built in phases, and each phase is tested against real databases before it counts as done. The full plan is in `notes/rencana-eloquent.md` in the repo.
+
+## What is built
+
+| Part | Phase | State |
+|---|---|---|
+| Connections, `DB`, transactions, CLI | 0 | Done |
+| Query builder (select, where, join, union, aggregates, chunk/lazy, insert, upsert, update, delete, locks, pagination) | 1 | Done |
+| Model core (find, save, create, update, delete, mass assignment, timestamps, change tracking) | 2 | Done |
+| Casts, accessors and mutators, serialization (`hidden`, `appends`) | 3 | Done |
+| Collections: `KArray`/`KObject` and `Models` | 4 | Done (see the limits below) |
+| Google Sheets driver | 4b | Coming soon |
+| Relationships and eager loading | 5 | Coming soon |
+| Scopes and soft deletes | 6 | Coming soon |
+| Events and observers | 7 | Coming soon |
+| Schema builder, migrations, seeders, factories | 8 | Coming soon |
+| Read/write connections, API Resources | 9 | Coming soon |
+
+## Databases
+
+| Database | Support |
+|---|---|
+| SQLite | Supported, tested against a real database |
+| MariaDB | Supported, tested against a real server |
+| PostgreSQL | Supported, tested against a real server |
+| MySQL | **Not official.** A connection uses the MariaDB driver and grammar (`mysql://`) and is not tested against a real MySQL server |
+
+Features that MySQL and MariaDB do not both have are listed one by one, and anything not listed is assumed to match MariaDB. There are two today: `INSERT ... RETURNING` (MariaDB 10.5+, PostgreSQL, SQLite 3.35+, not MySQL) and `join lateral` (MySQL 8.0.14+ and PostgreSQL, not MariaDB or SQLite). You can check them with `supports(dialect, feature)`.
+
+## Runtimes
+
+- **Bun 1.4+**: first-class. `BunDriver` uses `Bun.sql`, and the `hashed` cast uses `Bun.password`.
+- **Node and Deno**: no database driver yet. The core only depends on the `Driver` interface, so drivers can be added later. On Node, the `@attribute` decorator needs a `tsc` build, and `Temporal` falls back to the bundled `temporal-polyfill` (without installing it globally).
+
+## Known limits
+
+- `cursor()` loads every row at once (`Bun.sql` does not stream yet). Use `lazy()` or `chunk()` to save memory.
+- `whereJsonContains` and `whereFullText` are not supported on SQLite (they throw), like Laravel.
+- `joinLateral` works on PostgreSQL (and MySQL in theory) only.
+- Updating one path inside a JSON column (`update({ "meta.lang": "id" })`, the `json_set` counterpart) is not supported yet and throws a clear error. Replace the whole column.
+- `saveQuietly`, `updateQuietly` and `deleteQuietly` are the same as their normal versions until there are events (phase 7).
+- `forceDelete()` is the same as `delete()` until there are soft deletes (phase 6).
+- `push()` is the same as `save()` until there are relationships (phase 5), and `preventLazyLoading` is only stored for that phase.
+- `unique` and `except` on `Models` do not compare primary keys. See [The `Models` collection](/en/docs/models-collection/).
+- Mass assignment does not check whether a column exists in the table (Laravel does that through a schema query).
+
+## Difference from the README
+
+These docs follow the code in `src/`. The repo README uses `declare created_at: string` in one example, but timestamp columns read as `Temporal.ZonedDateTime` (see [Casts and accessors](/en/docs/casts-accessors/)).

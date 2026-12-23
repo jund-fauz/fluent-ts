@@ -1,0 +1,52 @@
+---
+title: Beda dari Laravel
+description: Semua hal di fluent-ts yang tidak sama dengan Eloquent PHP, dan alasannya.
+---
+import Since from '../../../components/Since.astro'
+
+<Since phase={0} lang="id" />
+
+Default fluent-ts mengikuti Laravel. Halaman ini mengumpulkan yang **tidak bisa** (atau sengaja tidak) sama. Setiap perbedaan juga dicatat dengan alasannya di `notes/decisions` di repo, dan halaman ini bertambah di tiap fase.
+
+## Karena JavaScript
+
+:::caution[Beda dari Laravel]
+- **Semua yang menyentuh database mengembalikan `Promise`.** PHP bisa menunggu secara sinkron, JavaScript tidak. Pakai `await`.
+- **Tidak ada `__get` dan `__call` yang sinkron dan bertipe.** Atribut model dibaca lewat `Proxy`, dan method statis model diteruskan ke query builder secara otomatis (`User.where(...)`).
+- **Kolom wajib `declare`.** `declare name: string`, bukan `name = ""`. Field class membuat properti sendiri yang menutupi nilai dari database.
+- **Kolom yang namanya sama dengan method model** (`save`, `delete`, `update`, ...) dibaca dengan `getAttribute("save")`.
+- **Pengaturan model adalah properti statis** (`static fillable = [...]`), bukan properti instance.
+- **Accessor dan mutator memakai decorator `@attribute`.** Laravel mencari method dari return type `Attribute`, yang tidak bisa dibaca JavaScript saat runtime. Untuk kolom satu kata, beri nama: `@attribute("title") titleAttribute()`.
+- **`lazy`, `lazyById`, dan `cursor` adalah async generator** (`for await`), bukan `LazyCollection`. `cursor` memuat semua baris.
+- **`unguarded(fn)` dan `withoutTimestamps(fn)` hanya berlaku di dalam `fn`**, juga kalau `fn` async (lewat async context).
+- **`dd()` mengakhiri proses** dengan kode keluar 1, seperti Laravel, tetapi lewat `process.exit`.
+- **Method `from` adalah `fromTable`**, karena `from` sudah dipakai sebagai properti builder.
+- **Eloquent Builder adalah turunan Query Builder**, bukan pembungkusnya. `getQuery()` mengembalikan builder itu sendiri, dan `toBase()` memberi salinan polos.
+:::
+
+## Pilihan desain
+
+:::caution[Beda dari Laravel]
+- **Path JSON memakai `.`**, bukan `->`: `options.theme` di model dan di query. Untuk kolom bersama tabel (`users.options.theme`), segmen depan yang cocok dengan tabel atau alias di query dibaca sebagai kualifikasi. Memperbarui satu path JSON (`json_set`) belum didukung.
+- **Tanggal adalah `Temporal.ZonedDateTime`**, bukan Carbon. Zona waktu aplikasi dari `APP_TIMEZONE` atau `setTimezone()`, default UTC.
+- **Cast enum yang menerima nilai di luar enum melempar `RangeError`** (PHP: `ValueError`).
+- **`AsArrayObject` adalah objek biasa**, bukan `ArrayObject` PHP.
+- **Koneksi dibuat dari instance driver**, bukan array konfigurasi: `DB.addConnection(new BunDriver(url), name, options)`.
+- **`where` pada model dicek terhadap kolom model saat compile.** Kolom yang tidak dikenal adalah error type. Kolom berkualifikasi (`users.id`) dan path JSON tidak dicek.
+- **Mass assignment tidak mengecek skema tabel**, jadi kolom yang tidak ada di tabel tidak otomatis ditolak.
+- **Hash `hashed` ditulis `$2y$`** seperti PHP, walaupun `Bun.password` menulis `$2b$` (algoritmanya sama).
+:::
+
+## Collection (fase 4)
+
+:::caution[Beda dari Laravel]
+- **`Collection` Laravel adalah `KArray`** dari [j-kompact](https://jsr.io/@jund-fauz/j-kompact), dan hasil berkunci (`pluck(kolom, kunci)`) adalah `KObject`. `KArray` turunan `Array`, tetapi method yang namanya sama bisa berbeda perilaku (`where`, `sort`, `cut` yang berbasis satu).
+- **`returnPlainObject`** mengembalikan array dan objek biasa. Type-nya harus diberi tahu lewat `FluentConfig` (`bun fluent config:types`).
+- **`Models.find` dengan callback** berperilaku seperti `Array.prototype.find` (`undefined` kalau tidak ada). Dengan key, hasilnya `null`.
+- **`Models.unique` dan `except`** tidak dibandingkan per primary key, karena `KArray` sudah punya method itu. Pakai `only`, `diff`, atau `getDictionary`.
+- **`filter`, `slice`, dan `map` pada `Models`** mengembalikan `Models`, juga kalau isinya bukan model.
+- **`getDictionary`** adalah `KObject`: JavaScript mengurutkan key bilangan bulat naik.
+- **`Models.fresh`** menerima argumen relasi tetapi mengabaikannya sampai ada relasi (fase 5).
+:::
+
+Lihat juga [tabel padanan Eloquent ke fluent-ts](/docs/eloquent-equivalents/).

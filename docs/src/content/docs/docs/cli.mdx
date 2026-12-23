@@ -1,0 +1,55 @@
+---
+title: CLI
+description: make:model dan config:types, perintah bun fluent.
+---
+import Since from '../../../components/Since.astro'
+
+<Since phase={0} lang="id" />
+
+fluent-ts punya CLI kecil, padanan `php artisan`. Jalankan dari akar proyek dengan bun.
+
+```sh
+bun fluent make:model BlogPost                     # src/Models/BlogPost.ts, tabel "blog_posts"
+bun fluent make:model Person --table people --dir app/Models --force
+bun fluent config:types --plain                    # src/fluent.d.ts
+bun fluent --help
+```
+
+## make:model
+
+`bun fluent make:model <Nama>` membuat file model. Nama harus PascalCase (`BlogPost`), kalau tidak perintah gagal dengan `Invalid model name`.
+
+| Opsi | Arti |
+|---|---|
+| `--table <nama>` | nama tabel, kalau bukan default (snake_case jamak dari nama model) |
+| `--dir <path>` | folder tujuan (default `src/Models`) |
+| `--force` | menimpa file yang sudah ada |
+
+Hasilnya, seperti stub Laravel, hanya menulis `table` kalau berbeda dari default:
+
+```ts
+import { Model } from "fluent-ts"
+
+export class Person extends Model {
+    static override table = "people"
+
+    declare id: number
+}
+```
+
+Kalau file sudah ada, perintahnya gagal dengan `... already exists, use --force to overwrite it`.
+
+## config:types
+
+`bun fluent config:types --plain|--mixed` menulis deklarasi `FluentConfig` supaya type hasil query sesuai opsi `returnPlainObject`. Tepat satu dari `--plain` atau `--mixed` harus diberikan. Lihat [Collection](/docs/collections/).
+
+| Opsi | Arti |
+|---|---|
+| `--plain` | semua koneksi memakai `returnPlainObject` (`returnPlainObject: true`) |
+| `--mixed` | hanya sebagian koneksi atau query (`returnPlainObject: boolean`) |
+| `--path <file>` | file deklarasi (default `src/fluent.d.ts`) |
+| `--force` | menimpa file yang sudah ada |
+
+:::note[Segera hadir]
+Perintah lain Laravel (`make:migration`, `make:seeder`, `make:factory`, `migrate`, `db:seed`, ...) ditambah di fase 8.
+:::
