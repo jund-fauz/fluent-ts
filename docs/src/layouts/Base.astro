@@ -1,0 +1,51 @@
+---
+import { Font } from 'astro:assets';
+import { site } from '../config';
+import type { Copy } from '../i18n/id';
+import { pathOf } from '../i18n/paths';
+import '../styles/landing.css';
+
+interface Props { t: Copy }
+const { t } = Astro.props;
+const abs = (path: string) => new URL(path, site.url).href;
+const here = abs(pathOf('home', t.lang));
+const app = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareSourceCode',
+  name: 'fluent-ts',
+  description: t.meta.description,
+  codeRepository: site.repo,
+  programmingLanguage: 'TypeScript',
+  license: 'https://opensource.org/license/mit',
+  url: here,
+  inLanguage: t.lang,
+};
+---
+<!doctype html>
+<html lang={t.lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{t.meta.title}</title>
+    <meta name="description" content={t.meta.description} />
+    <meta name="theme-color" content="#3178C6" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href={here} />
+    <link rel="alternate" hreflang="id" href={abs(pathOf('home', 'id'))} />
+    <link rel="alternate" hreflang="en" href={abs(pathOf('home', 'en'))} />
+    <link rel="alternate" hreflang="x-default" href={abs(pathOf('home', 'en'))} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="fluent-ts" />
+    <meta property="og:title" content={t.meta.title} />
+    <meta property="og:description" content={t.meta.description} />
+    <meta property="og:url" content={here} />
+    <meta property="og:locale" content={t.lang === 'id' ? 'id_ID' : 'en_US'} />
+    <meta name="twitter:card" content="summary" />
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(app)} />
+    <Font cssVariable="--font-hanken" preload />
+  </head>
+  <body class="font-sans text-base leading-relaxed sm:text-[1.0625rem]">
+    <a href="#isi" class="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-white focus:p-3 focus:text-primary">{t.nav.skip}</a>
+    <slot />
+  </body>
+</html>
