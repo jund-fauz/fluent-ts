@@ -13,11 +13,11 @@ import Since from '../../../components/Since.astro'
 ```ts
 import { DB } from "fluent-ts"
 
-const users = await DB.table("users").get()          // KArray<Row>
+const users = await DB.table("users").get()          // Collection<Row>
 const first = await DB.table("users").first()        // Row | null
 const one = await DB.table("users").find(1)          // where id = 1 (kolom "id")
 const name = await DB.table("users").where("id", 1).value("name")
-const emails = await DB.table("users").pluck("email")        // KArray
+const emails = await DB.table("users").pluck("email")        // Collection
 const byId = await DB.table("users").pluck("email", "id")    // KObject keyed by id
 
 await DB.table("users").firstOrFail()   // RecordNotFoundException
@@ -26,7 +26,7 @@ await DB.table("users").where("votes", ">", 100).exists()   // boolean
 await DB.table("users").doesntExist()
 ```
 
-`get()` mengembalikan `KArray` (lihat [Collection](/docs/collections/)), atau array biasa kalau `returnPlainObject` menyala. `find(id)` selalu memakai kolom `id`.
+`get()` mengembalikan `Collection` (lihat [Collection](/docs/collections/)), atau array biasa kalau `returnPlainObject` menyala. `find(id)` selalu memakai kolom `id`.
 
 ## Select
 

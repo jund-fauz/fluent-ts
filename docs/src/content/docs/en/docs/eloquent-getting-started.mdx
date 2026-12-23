@@ -64,7 +64,7 @@ await Post.findOr(1, () => new Post())             // atau callback lain
 await Post.where("title", "like", "%bun%").latest().first()
 await Post.firstWhere("title", "Hello")
 await Post.where("views", ">", 10).sole()
-await Post.pluck("title")                          // KArray
+await Post.pluck("title")                          // Collection
 await Post.where("users.id", 1)                    // kolom berkualifikasi dan path JSON tidak dicek
 Post.where("nope", 1)                              // error type: kolom tidak dikenal
 

@@ -1,26 +1,63 @@
 ---
-title: "Collection (KArray dan KObject)"
-description: "Hasil query sebagai KArray dan KObject dari j-kompact, opsi returnPlainObject, dan FluentConfig."
+title: "Collection"
+description: "Collection seperti Collection Laravel untuk hasil query, collect(), returnPlainObject, dan FluentConfig."
 ---
 import Since from '../../../components/Since.astro'
 
 <Since phase={4} lang="id" />
 
-Di tempat Laravel mengembalikan `Collection`, fluent-ts mengembalikan `KArray` dari [j-kompact](https://jsr.io/@jund-fauz/j-kompact): hasil `get`, `all`, `find([...])`, `findMany`, dan `pluck`. `KArray` adalah turunan `Array`, jadi `for...of`, spread, dan semua method array tetap bekerja. Hasil berkunci (`pluck(kolom, kunci)`) adalah `KObject`. Satu baris tetap objek biasa.
+Di tempat Laravel mengembalikan `Illuminate\Support\Collection`, fluent-ts mengembalikan `Collection`: hasil `DB.table(...).get()`, `pluck`, cast `collection`/`AsCollection`/`AsEncryptedCollection`, dan `collect()`. Query model mengembalikan turunannya, [`Models`](/docs/models-collection/).
+
+`Collection` adalah turunan `KArray` dari [j-kompact](https://jsr.io/@jund-fauz/j-kompact) (perlu j-kompact `^0.14.0`), dan `KArray` turunan `Array`. Jadi `for...of`, spread, semua method array, dan semua method `KArray` tetap bekerja. Hasil berkunci (`pluck(kolom, kunci)`, `groupBy`, `keyBy`) adalah `KObject`. Satu baris tetap objek biasa.
 
 ```ts
-const names = await User.pluck("name")             // KArray saat runtime
+import { collect, Collection } from "fluent-ts"    // atau dari "fluent-ts/array"
+
+const rows = await DB.table("orders").get()        // Collection<Row>
+rows.where("total", ">", 10).sortByDesc("total").pluck("customer")
+rows.where("status", "paid")                       // semua yang cocok, dibandingkan dengan ==
+rows.groupBy("status")                             // KObject berisi Collection
+rows.sum("total")                                  // number
+rows.sum("total", { needPrecision: true })         // string desimal yang pas
+rows.max("total")                                  // null kalau kosong
+collect([1, 2, 2, null]).unique()                  // Collection baru: [1, 2, null]
+
 const byId = await User.pluck("name", "id")        // KObject: byId[1], byId.get("1")
 JSON.stringify(byId)                               // '{"1":"Jundi"}'
-
-for (const name of names) console.log(name)        // array biasa
-names.unique()                                     // method KArray
 ```
 
-Impor `KArray` dan `KObject` dari paketnya sendiri kalau perlu mengeceknya: `import { KArray, KObject } from "@jund-fauz/j-kompact"`. Mengimpor j-kompact menambah method `asKArray`, `lazyFlat`, dan `delete` ke `Array.prototype`.
+`collect(items)` menerima array, iterable, atau array-like. `null` dan `undefined` menghasilkan koleksi kosong, dan string dihitung sebagai satu item.
+
+:::note[Koleksi berkunci: segera hadir]
+Untuk sekarang hasil berkunci tetap `KObject`. `Collection` berkunci di `fluent-ts/object` segera hadir.
+:::
+
+## Method berbasis field
+
+Method yang membaca field tiap item menerima nama field, path bertitik (`"author.name"`), atau, untuk sebagian besar, callback `(value, index)`. Semuanya ada di `Collection`, bukan di `KArray`:
+
+| Kelompok | Method |
+|---|---|
+| Penyaringan | `where` (`(key)`, `(key, value)`, `(key, operator, value)`, atau callback), `whereStrict`, `whereIn`, `whereInStrict`, `whereNotIn`, `whereNotInStrict`, `whereBetween`, `whereNotBetween`, `whereNull`, `whereNotNull`, `filter()` tanpa callback (membuang item falsy), `unique(key?, strict?)`, `duplicates(key?)`, `except(keys)` |
+| Pencarian | `firstWhere`, `firstOrFail`, `sole`, `hasMany`, `hasSole`, `everyWhere`, `contains`, `containsStrict`, `doesntContain` |
+| Agregat | `sum`, `max`, `min`, `avg`/`average`, `median`, `mode`, `countBy` |
+| Pengelompokan dan urutan | `pluck`, `groupBy`, `keyBy`, `partition`, `sortBy`, `sortByDesc`, `implode(key, glue)` |
+
+Nilai dibandingkan longgar dengan `==` (`==` PHP), kecuali method-nya strict.
+
+Method array murni (`chunk`, `take`, `skip`, `zip`, `flatten`, `pad`, `random`, ...) dan bentuk murni nilai (`avg()`, `median()`, `mode()`, `countBy()`, `duplicates()`, `contains(value)`, `implode(glue)`) berasal dari `KArray`; lihat README j-kompact. `sort()` tanpa argumen mengurutkan angka secara numerik dan string dengan `localeCompare`, tidak seperti `Array.prototype.sort()`.
+
+Mengimpor j-kompact menambah method `asKArray`, `lazyFlat`, dan `delete` ke `Array.prototype`.
 
 :::caution[Beda dari Laravel]
-`KArray` bukan `Collection` Laravel: method yang namanya sama bisa berbeda perilaku (`where`, `sort`, `cut` yang berbasis satu). Lihat README j-kompact. `sort()` tanpa argumen mengurutkan angka secara numerik dan string dengan `localeCompare`, tidak seperti `Array.prototype.sort()`.
+- `Collection` adalah daftar, jadi key-nya indeks. `except(keys)` membuang indeks, dan hasil `filter`, `where`, `except`, ... dinomori ulang dari 0 (Laravel mempertahankan key). Data dengan key string berupa `KObject`, dan JavaScript mengurutkan key bilangan bulat naik.
+- `sum(..., { needPrecision: true })` mengembalikan string desimal yang pas; Laravel tidak punya opsi ini.
+- `mode()` mengembalikan `KArray` berisi nilai, dan `partition` mengembalikan `Collection` berisi dua koleksi.
+- `cut` milik `KArray` berbasis satu.
+:::
+
+:::caution[Lewat referensi bertipe KArray]
+`where`, `max`, dan `min` punya satu overload tambahan berbentuk signature `KArray`, supaya `Collection` tetap `KArray` bagi TypeScript. Pemanggilan pada `Collection` selalu memakai bentuk Laravel. Lewat variabel bertipe `KArray`, type-nya type `KArray` (`where(key, val): T | undefined`, `max(): number`) padahal perilakunya tetap Laravel. `unique` dan `except` juga punya bentuk sendiri di `KArray` (mengubah array di tempat), tetapi pada `Collection` yang jalan tetap versi Laravel. Simpan hasil query sebagai `Collection`, jangan `KArray`.
 :::
 
 ## Array dan objek biasa: returnPlainObject
@@ -53,14 +90,14 @@ declare module "fluent-ts" {
 
 | Deklarasi | Daftar (`CollectionResult<T>`) | Berkunci (`KeyedResult<T>`) |
 | --- | --- | --- |
-| tidak ada (default) | `KArray<T>` | `KObject<T>` |
+| tidak ada (default) | `Collection<T>` | `KObject<T>` |
 | `true` | `T[]` | `Record<string, T>` |
-| `boolean` | `KArray<T> \| T[]` | `KObject<T> \| Record<string, T>` |
+| `boolean` | `Collection<T> \| T[]` | `KObject<T> \| Record<string, T>` |
 
-Dengan `boolean`, method array langsung bisa dipakai, tetapi method `KArray` atau `KObject` butuh penyempitan: `if (users instanceof KArray) users.unique()`.
+Dengan `boolean`, method array langsung bisa dipakai, tetapi method `Collection` atau `KObject` butuh penyempitan: `if (users instanceof Collection) users.pluck("name")`.
 
 :::caution[Jaga deklarasinya tetap sama dengan opsinya]
-Dengan `returnPlainObject: true` dan tanpa deklarasi, type masih bilang `KArray` padahal nilainya array biasa, dan method `KArray` gagal saat runtime. File `.d.ts` tidak mengubah apa pun saat runtime.
+Dengan `returnPlainObject: true` dan tanpa deklarasi, type masih bilang `Collection` padahal nilainya array biasa, dan method `Collection` gagal saat runtime. File `.d.ts` tidak mengubah apa pun saat runtime.
 :::
 
 `config:types` menolak menimpa file yang sudah ada kecuali dengan `--force`. Lihat [CLI](/docs/cli/).
