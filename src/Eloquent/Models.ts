@@ -209,7 +209,7 @@ export class Models<M extends Model = Model> extends KArray<M> {
     }
 
     /** Each model's `toArray()`, as a plain array. */
-    toArray(): Record<string, unknown>[] {
+    override toArray(): Record<string, unknown>[] {
         return Array.from(this, model => model.toArray())
     }
 
@@ -225,12 +225,12 @@ export class Models<M extends Model = Model> extends KArray<M> {
      * argument, whether a model has that primary key. With two (`attribute`, `value`) or three
      * (`attribute`, `operator`, `value`), whether a model's attribute matches (`=`, `!=`, `<>`, `<`, `>`, `<=`, `>=`).
      */
-    contains(callback: Predicate<M>): boolean
-    contains(model: M): boolean
-    contains(key: unknown): boolean
-    contains(attribute: string, value: unknown): boolean
-    contains(attribute: string, operator: string, value: unknown): boolean
-    contains(key: unknown, ...rest: unknown[]): boolean {
+    override contains(callback: Predicate<M>): boolean
+    override contains(model: M): boolean
+    override contains(key: unknown): boolean
+    override contains(attribute: string, value: unknown): boolean
+    override contains(attribute: string, operator: string, value: unknown): boolean
+    override contains(key: unknown, ...rest: unknown[]): boolean {
         if (rest.length > 0) {
             const [operator, value] = rest.length === 1 ? ['=', rest[0]] : [String(rest[0]), rest[1]]
             const test = operatorTests[operator]
@@ -253,24 +253,24 @@ export class Models<M extends Model = Model> extends KArray<M> {
         return this.some(model => sameKey(model.getKey(), key))
     }
 
-    doesntContain(callback: Predicate<M>): boolean
-    doesntContain(model: M): boolean
-    doesntContain(key: unknown): boolean
-    doesntContain(attribute: string, value: unknown): boolean
-    doesntContain(attribute: string, operator: string, value: unknown): boolean
-    doesntContain(...args: unknown[]): boolean {
+    override doesntContain(callback: Predicate<M>): boolean
+    override doesntContain(model: M): boolean
+    override doesntContain(key: unknown): boolean
+    override doesntContain(attribute: string, value: unknown): boolean
+    override doesntContain(attribute: string, operator: string, value: unknown): boolean
+    override doesntContain(...args: unknown[]): boolean {
         return !(this.contains as (...args: unknown[]) => boolean)(...args)
     }
 
     /** The models whose primary key is not among the keys of `items`. */
-    diff(items: Iterable<M>): Models<M> {
+    override diff(items: Iterable<M>): Models<M> {
         const dictionary = new Map(this.dictionaryOf(items))
 
         return Models.fromModels(this.filterModels(model => !dictionary.has(dictionaryKey(model))))
     }
 
     /** The models whose primary key is among the keys of `items`. */
-    intersect(items: Iterable<M>): Models<M> {
+    override intersect(items: Iterable<M>): Models<M> {
         const dictionary = new Map(this.dictionaryOf(items))
 
         return Models.fromModels(this.filterModels(model => dictionary.has(dictionaryKey(model))))
