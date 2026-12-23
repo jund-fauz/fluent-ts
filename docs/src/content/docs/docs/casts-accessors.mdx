@@ -1,0 +1,162 @@
+---
+title: "Cast dan accessor"
+description: "Semua cast bawaan Laravel, class cast sendiri, tanggal dengan Temporal, encrypted, hashed, serta accessor dan mutator."
+---
+import Since from '../../../components/Since.astro'
+
+<Since phase={3} lang="id" />
+
+Cast mengubah nilai atribut saat dibaca dan ditulis (`static casts`). Accessor dan mutator mengubahnya lewat method. Semua cast bawaan Laravel tersedia, dan perilakunya dibandingkan dengan Eloquent 12 asli (139 kasus di tes).
+
+## Cast
+
+```ts
+import { AsCollection, Model } from "fluent-ts"
+
+enum Status { Draft = "draft", Live = "live" }
+
+class Post extends Model {
+    static override casts = {
+        published_at: "datetime",       // Temporal.ZonedDateTime
+        price: "decimal:2",             // "19.50"
+        is_featured: "bool",
+        options: "array",
+        tags: AsCollection,             // KArray, perubahan di tempat ikut tersimpan
+        secret: "encrypted",            // payload Laravel, kunci dari APP_KEY
+        password: "hashed",
+        status: Status,                 // enum TypeScript
+    }
+
+    declare published_at: Temporal.ZonedDateTime | null
+    declare price: string
+    declare is_featured: boolean
+    declare options: Record<string, unknown>
+    declare status: Status
+}
+
+const post = await Post.find(1)
+post["options.theme"] = "dark"          // path JSON, lalu: await post.save()
+await Post.withCasts({ price: "float" }).get()   // cast untuk satu query
+```
+
+### Cast bawaan
+
+| Cast | Nilai di TypeScript |
+|---|---|
+| `int`, `integer` | `number` |
+| `float`, `double`, `real` | `number` |
+| `decimal:<n>` | `string` dengan `n` desimal (`"19.50"`) |
+| `string` | `string` |
+| `bool`, `boolean` | `boolean` |
+| `array`, `json`, `object`, `json:unicode` | hasil `JSON.parse`; ditulis sebagai JSON |
+| `collection` | `KArray` (atau `KObject` untuk objek JSON) |
+| `date`, `immutable_date` | `Temporal.ZonedDateTime` di awal hari |
+| `datetime`, `immutable_datetime` | `Temporal.ZonedDateTime` |
+| `datetime:<format>`, `date:<format>` | seperti `datetime`, dan `<format>` dipakai saat serialisasi |
+| `timestamp` | `number` (detik Unix) |
+| `hashed` | tersimpan sebagai hash; dibaca apa adanya |
+| `encrypted`, `encrypted:array`, `encrypted:collection`, `encrypted:json`, `encrypted:object` | nilai terdekripsi, dengan cast di dalamnya |
+| enum TypeScript | nilai enum |
+| class cast | lihat di bawah |
+
+Nilai `null` tetap `null` untuk cast primitif. Cast `datetime` menerima `Temporal`, `Date`, timestamp, atau string saat ditulis.
+
+### Tanggal dan zona waktu
+
+Tanggal adalah [Temporal](https://tc39.es/proposal-temporal/docs/) `ZonedDateTime`, padanan Carbon di Laravel, dalam zona waktu aplikasi. Zona waktu diambil dari `APP_TIMEZONE`, atau `setTimezone()`, dan default-nya UTC (seperti `app.timezone` Laravel). Kolom `created_at` dan `updated_at` juga dibaca sebagai tanggal. Di runtime tanpa `Temporal`, fluent-ts memakai `temporal-polyfill` tanpa memasangnya secara global; pakai `temporal` yang diekspor untuk pengecekan `instanceof`.
+
+```ts
+import { setTimezone, formatDate, temporal } from "fluent-ts"
+
+setTimezone("Asia/Jakarta")
+post.published_at?.toString()        // "2026-12-20T10:00:00+07:00[Asia/Jakarta]"
+formatDate(post.published_at!, "d/m/Y H:i")   // token date() PHP
+```
+
+## Class cast
+
+Cast buatan sendiri mengikuti `CastsAttributes` Laravel: `get` mengubah nilai saat dibaca, `set` mengembalikan nilai yang disimpan (atau objek biasa untuk mengisi beberapa kolom).
+
+```ts
+import type { CastsAttributes, Model } from "fluent-ts"
+
+class Upper implements CastsAttributes<string, string> {
+    get(model: Model, key: string, value: unknown, attributes: Record<string, unknown>) {
+        return String(value).toUpperCase()
+    }
+
+    set(model: Model, key: string, value: string, attributes: Record<string, unknown>) {
+        return value.toLowerCase()
+    }
+}
+
+class Post extends Model {
+    static override casts = { title: Upper }
+}
+```
+
+Bentuk lain yang diterima: `CastsInboundAttributes` (hanya `set`), `Castable` (class dengan `static castUsing(args)`), `[Class, ...args]` (argumen diteruskan ke constructor), instance cast, dan `SerializesCastableAttributes` (method `serialize` untuk `toArray`). Cast class bawaan untuk kolom JSON: `AsCollection`, `AsArrayObject`, `AsEncryptedCollection`, dan `AsEncryptedArrayObject`. Nilai dari cast class di-cache, jadi mengubahnya di tempat (`post.tags.push("x")`) ikut tersimpan di `save()`.
+
+## Path di dalam kolom JSON
+
+```ts
+post["options.theme"] = "dark"                       // atau setAttribute("options.theme", "dark")
+post.fill({ "options.theme.dark": true })
+```
+
+Path JSON memakai `.` di tempat Laravel menulis `->`. Kolomnya adalah bagian sebelum `.` pertama. Path ikut aturan mass assignment kolomnya.
+
+## Encrypted dan hashed
+
+Cast `encrypted` memakai payload yang sama dengan `encrypt()` Laravel, jadi data bisa dibaca kedua arah. Kunci dibaca dari `APP_KEY` (`base64:...`), dengan `APP_PREVIOUS_KEYS` (dipisah koma) dan `APP_CIPHER` (default `aes-256-cbc`). Tanpa `APP_KEY`, memakai cast ini melempar `MissingAppKeyException`. Kunci bisa diganti lewat kode:
+
+```ts
+import { BunHasher, Encrypter, Model } from "fluent-ts"
+
+Model.encryptUsing(new Encrypter(Encrypter.generateKey()))   // atau Encrypter.fromEnv()
+Model.hashUsing(new BunHasher("argon2id"))                   // default: bcrypt, 12 putaran
+```
+
+Cast `hashed` meng-hash nilai saat ditulis dengan `Bun.password` (bcrypt, atau argon lewat `HASH_DRIVER`, dan `BCRYPT_ROUNDS`), dalam format PHP (`$2y$`). Nilai yang sudah berupa hash dengan konfigurasi yang cocok disimpan apa adanya. Di runtime selain Bun, set hasher sendiri dengan `Model.hashUsing`.
+
+## Accessor dan mutator
+
+Accessor dan mutator adalah method yang ditandai `@attribute` dan mengembalikan `Attribute`, padanan `protected function title(): Attribute` di Laravel.
+
+```ts
+import { Attribute, attribute, Model } from "fluent-ts"
+
+class Post extends Model {
+    declare title: string
+    declare body: string
+    declare excerpt: string
+
+    // Untuk kolom satu kata, beri nama atributnya: method bernama sama dengan kolom
+    // akan bentrok dengan `declare title`.
+    @attribute("title") protected titleAttribute() {
+        return Attribute.make({
+            get: value => String(value).trim(),
+            set: value => String(value).trim(),
+        })
+    }
+
+    // Nama method dalam snake_case jadi nama atribut: `firstName()` untuk kolom `first_name`.
+    @attribute protected excerpt() {
+        return Attribute.get((_value, attributes) => String(attributes.body).slice(0, 100))
+    }
+}
+```
+
+`Attribute.make({ get, set })`, `Attribute.get(fn)`, dan `Attribute.set(fn)`. `get` menerima nilai yang tersimpan dan semua atribut mentah. `set` mengembalikan nilai yang disimpan, atau objek biasa untuk mengisi beberapa kolom sekaligus. Hasil objek di-cache, dan `withoutObjectCaching()` menghitungnya ulang setiap dibaca. `shouldCache()` men-cache hasil skalar juga.
+
+:::caution[Beda dari Laravel]
+- Accessor ditandai `@attribute` karena Laravel mencarinya dari return type `Attribute`, yang tidak bisa dibaca JavaScript. Untuk kolom satu kata, beri nama (`@attribute("title") titleAttribute()`): method bernama `title` bentrok dengan `declare title: string`.
+- Tanggal adalah `Temporal.ZonedDateTime`, bukan Carbon.
+- Cast enum dengan nilai di luar enum melempar `RangeError` (PHP: `ValueError`).
+- Path JSON memakai `.`, bukan `->`.
+- `AsArrayObject` adalah objek biasa, bukan `ArrayObject` PHP.
+- `hashed` memakai `Bun.password`, tetapi menulis `$2y$` seperti PHP.
+- Dekorator butuh build `tsc` di Node. Di Bun tidak ada langkah tambahan.
+:::
+
+Berikutnya: [Serialisasi](/docs/serialization/).

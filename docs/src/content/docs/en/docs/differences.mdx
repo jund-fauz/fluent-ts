@@ -1,0 +1,52 @@
+---
+title: "Differences from Laravel"
+description: "Everything in fluent-ts that is not the same as PHP's Eloquent, and why."
+---
+import Since from '../../../../components/Since.astro'
+
+<Since phase={0} lang="en" />
+
+fluent-ts defaults follow Laravel. This page collects what **cannot** (or deliberately does not) match. Each difference is also recorded with its reason in `notes/decisions` in the repo, and this page grows with each phase.
+
+## Because of JavaScript
+
+:::caution[Differences from Laravel]
+- **Everything that touches the database returns a `Promise`.** PHP can wait synchronously, JavaScript cannot. Use `await`.
+- **There is no synchronous, typed `__get` or `__call`.** Model attributes are read through a `Proxy`, and a model's static methods are forwarded to the query builder automatically (`User.where(...)`).
+- **Columns must be `declare`d.** `declare name: string`, not `name = ""`. A class field creates its own property that hides the value from the database.
+- **A column named like a model method** (`save`, `delete`, `update`, ...) is read with `getAttribute("save")`.
+- **Model settings are static properties** (`static fillable = [...]`), not instance properties.
+- **Accessors and mutators use the `@attribute` decorator.** Laravel finds methods by the `Attribute` return type, which JavaScript cannot read at runtime. For a one-word column, name it: `@attribute("title") titleAttribute()`.
+- **`lazy`, `lazyById` and `cursor` are async generators** (`for await`), not a `LazyCollection`. `cursor` loads every row.
+- **`unguarded(fn)` and `withoutTimestamps(fn)` only apply inside `fn`**, also when `fn` is async (through async context).
+- **`dd()` ends the process** with exit code 1, like Laravel, but through `process.exit`.
+- **The `from` method is `fromTable`**, because `from` is already a property of the builder.
+- **The Eloquent Builder extends the Query Builder**, it does not wrap it. `getQuery()` returns the builder itself, and `toBase()` gives a plain copy.
+:::
+
+## Design choices
+
+:::caution[Differences from Laravel]
+- **JSON paths use `.`**, not `->`: `options.theme` in models and in queries. For `table.column` names (`users.options.theme`), leading steps that match a table or alias of the query are read as qualification. Updating one JSON path (`json_set`) is not supported yet.
+- **Dates are `Temporal.ZonedDateTime`**, not Carbon. The app time zone comes from `APP_TIMEZONE` or `setTimezone()`, UTC by default.
+- **An enum cast that gets a value outside the enum throws `RangeError`** (PHP: `ValueError`).
+- **`AsArrayObject` is a plain object**, not PHP's `ArrayObject`.
+- **Connections are made from a driver instance**, not a config array: `DB.addConnection(new BunDriver(url), name, options)`.
+- **`where` on a model is checked against the model's columns at compile time.** An unknown column is a type error. Qualified columns (`users.id`) and JSON paths are not checked.
+- **Mass assignment does not check the table schema**, so a column missing from the table is not rejected automatically.
+- **The `hashed` cast writes `$2y$`** like PHP, although `Bun.password` writes `$2b$` (the algorithm is the same).
+:::
+
+## Collections (phase 4)
+
+:::caution[Differences from Laravel]
+- **Laravel's `Collection` is a `KArray`** from [j-kompact](https://jsr.io/@jund-fauz/j-kompact), and keyed results (`pluck(column, key)`) are a `KObject`. `KArray` extends `Array`, but methods with the same name can behave differently (`where`, `sort`, the one-based `cut`).
+- **`returnPlainObject`** returns plain arrays and objects. The types must be told through `FluentConfig` (`bun fluent config:types`).
+- **`Models.find` with a callback** behaves like `Array.prototype.find` (`undefined` when nothing matches). With a key, the result is `null`.
+- **`Models.unique` and `except`** do not compare primary keys, because `KArray` already has those methods. Use `only`, `diff` or `getDictionary`.
+- **`filter`, `slice` and `map` on `Models`** return `Models`, even when the items are not models.
+- **`getDictionary`** is a `KObject`: JavaScript orders integer-like keys ascending.
+- **`Models.fresh`** accepts the relations argument but ignores it until relationships exist (phase 5).
+:::
+
+See also the [Eloquent to fluent-ts equivalents table](/en/docs/eloquent-equivalents/).

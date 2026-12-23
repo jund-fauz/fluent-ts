@@ -1,0 +1,66 @@
+---
+title: "Collections (KArray and KObject)"
+description: "Query results as KArray and KObject from j-kompact, the returnPlainObject option, and FluentConfig."
+---
+import Since from '../../../../components/Since.astro'
+
+<Since phase={4} lang="en" />
+
+Where Laravel returns a `Collection`, fluent-ts returns a `KArray` from [j-kompact](https://jsr.io/@jund-fauz/j-kompact): the result of `get`, `all`, `find([...])`, `findMany` and `pluck`. `KArray` extends `Array`, so `for...of`, spread and every array method keep working. Keyed results (`pluck(column, key)`) are a `KObject`. A single row stays a plain object.
+
+```ts
+const names = await User.pluck("name")             // KArray saat runtime
+const byId = await User.pluck("name", "id")        // KObject: byId[1], byId.get("1")
+JSON.stringify(byId)                               // '{"1":"Jundi"}'
+
+for (const name of names) console.log(name)        // array biasa
+names.unique()                                     // method KArray
+```
+
+Import `KArray` and `KObject` from their own package when you need to check for them: `import { KArray, KObject } from "@jund-fauz/j-kompact"`. Importing j-kompact adds the methods `asKArray`, `lazyFlat` and `delete` to `Array.prototype`.
+
+:::caution[Differences from Laravel]
+`KArray` is not a Laravel `Collection`: methods with the same name can behave differently (`where`, `sort`, the one-based `cut`). See the j-kompact README. `sort()` without arguments sorts numbers numerically and strings with `localeCompare`, unlike `Array.prototype.sort()`.
+:::
+
+## Plain arrays and objects: returnPlainObject
+
+To get plain arrays and objects, turn on `returnPlainObject` on the connection, or per query:
+
+```ts
+DB.addConnection(new BunDriver(url), "default", { returnPlainObject: true })
+
+await DB.table("users").options({ returnPlainObject: true }).get()   // array biasa
+```
+
+TypeScript cannot read that runtime option, so tell it with a declaration file. `bun fluent config:types` writes it to `src/fluent.d.ts` (`--path` to change it):
+
+```sh
+bun fluent config:types --plain   # semua koneksi memakai returnPlainObject
+bun fluent config:types --mixed   # hanya sebagian koneksi atau query
+```
+
+```ts
+// src/fluent.d.ts, ditulis oleh --plain
+import "fluent-ts"
+
+declare module "fluent-ts" {
+    interface FluentConfig {
+        returnPlainObject: true                    // --mixed menulis boolean
+    }
+}
+```
+
+| Declaration | List (`CollectionResult<T>`) | Keyed (`KeyedResult<T>`) |
+| --- | --- | --- |
+| none (default) | `KArray<T>` | `KObject<T>` |
+| `true` | `T[]` | `Record<string, T>` |
+| `boolean` | `KArray<T> \| T[]` | `KObject<T> \| Record<string, T>` |
+
+With `boolean`, array methods work directly, but a `KArray` or `KObject` method needs narrowing: `if (users instanceof KArray) users.unique()`.
+
+:::caution[Keep the declaration in step with the option]
+With `returnPlainObject: true` and no declaration, the types still say `KArray` while the values are plain arrays, and `KArray` methods fail at runtime. The `.d.ts` file changes nothing at runtime.
+:::
+
+`config:types` refuses to overwrite an existing file unless you pass `--force`. See [CLI](/en/docs/cli/).

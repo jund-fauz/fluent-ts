@@ -1,0 +1,87 @@
+---
+title: "Transactions"
+description: "transaction(fn), nested transactions with savepoints, retries on deadlock, and manual transactions."
+---
+import Since from '../../../../components/Since.astro'
+
+<Since phase={0} lang="en" />
+
+## `transaction(fn)`
+
+```ts
+await DB.transaction(async () => {
+    await DB.table("accounts").where("id", 1).decrement("balance", 10)
+    await DB.table("accounts").where("id", 2).increment("balance", 10)
+})
+```
+
+`transaction(fn)` runs `COMMIT` when `fn` resolves and `ROLLBACK` when `fn` throws (the error is thrown again). The result of `fn` is returned. `fn` receives the connection as its argument:
+
+```ts
+const total = await DB.transaction(async connection => {
+    await connection.table("orders").insert({ user_id: 1 })
+
+    return await connection.table("orders").count()
+})
+```
+
+The transaction only covers queries made **inside** `fn` (through async context). Concurrent requests on one connection never share a transaction. Models and query builders inside `fn` join the transaction automatically, you do not pass it around.
+
+## Nested transactions
+
+A `transaction` inside a `transaction` uses a savepoint (`SAVEPOINT trans2`, and so on):
+
+```ts
+await DB.transaction(async () => {
+    await DB.table("logs").insert({ message: "start" })
+
+    try {
+        await DB.transaction(async () => {
+            await DB.table("logs").insert({ message: "optional part" })
+            throw new Error("failed")
+        })
+    } catch {
+        // only "optional part" is undone (ROLLBACK TO SAVEPOINT)
+    }
+
+    await DB.table("logs").insert({ message: "done" })
+})
+```
+
+When the inner transaction throws, only its savepoint is rolled back, then the error is thrown again. The outer transaction keeps going if the error is caught.
+
+## Retrying on deadlock
+
+The second argument is the number of attempts (default `1`):
+
+```ts
+await DB.transaction(async () => {
+    // ...
+}, 3)
+```
+
+The outermost transaction is retried only when the error is a concurrency error: a deadlock, "database is locked", "could not serialize access" and similar messages Laravel knows. Other errors are thrown at once.
+
+## Manual transactions
+
+```ts
+await DB.beginTransaction()
+
+try {
+    await DB.table("accounts").where("id", 1).decrement("balance", 10)
+    await DB.commit()
+} catch (error) {
+    await DB.rollBack()
+    throw error
+}
+```
+
+`transactionLevel()` gives the current depth (0 when there is no transaction). `rollBack(toLevel)` goes back to a given level, and without an argument undoes the innermost transaction.
+
+:::caution[Differences from Laravel]
+`transaction(fn)` only covers queries inside `fn`. `beginTransaction()` has no callback to use as a boundary, so it covers **every** query on that connection until `commit()` or `rollBack()`, as in Laravel. On a server with many concurrent requests, prefer `transaction(fn)`.
+:::
+
+## Models
+
+`saveOrFail()` and `updateOrFail()` on a model run `save` inside a transaction, and `firstOrCreate` uses a savepoint when it is already inside a transaction. See [Getting started with models](/en/docs/eloquent-getting-started/).

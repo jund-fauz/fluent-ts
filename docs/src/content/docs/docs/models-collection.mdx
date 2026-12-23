@@ -1,0 +1,76 @@
+---
+title: "Koleksi Models"
+description: "Models: koleksi model seperti Eloquent Collection, berbasis KArray."
+---
+import Since from '../../../components/Since.astro'
+
+<Since phase={4} lang="id" />
+
+Query model mengembalikan `Models` di tempat Laravel mengembalikan Eloquent Collection: `get`, `all`, `find([...])`, `findMany`, `findOrFail([...])`, `hydrate`, `fromQuery`, potongan `chunk`/`each`, dan item paginator (`getCollection()`). `Models<M>` adalah turunan `KArray<M>`, jadi ia array dengan semua method KArray (lihat [Collection](/docs/collections/)), ditambah method Eloquent Collection di bawah. Dengan `returnPlainObject`, hasilnya array biasa (type `ModelsResult<T>`, mengikuti `FluentConfig` seperti `CollectionResult`).
+
+```ts
+const posts = await Post.orderBy("id").get()       // Models<Post>
+
+posts.find(2)                                      // Post dengan key 2, atau null
+posts.find(post => post.title === "Hi")            // callback = Array.prototype.find: Post | undefined
+posts.find([1, 2])                                 // Models<Post>
+posts.findOrFail([1, 9])                           // melempar ModelNotFoundException
+posts.modelKeys()                                  // [1, 2, 3]
+await posts.fresh()                                // model yang sama dibaca ulang; yang terhapus dibuang
+posts.toQuery().update({ title: "x" })             // where "posts"."id" in (...); melempar untuk class model campuran
+posts.makeHidden("body").append("excerpt").toArray()
+```
+
+## Mencari dan memeriksa isi
+
+```ts
+posts.contains(2)                    // key
+posts.contains(post)                 // model
+posts.contains(p => p.id > 2)        // callback
+posts.contains("title", "Hi")        // atribut dan nilai
+posts.contains("id", ">", 1)         // atribut, operator, nilai
+posts.doesntContain(9)
+
+posts.diff(others)                   // dibandingkan per primary key
+posts.intersect(others)
+posts.only([1, 2])
+posts.merge(others)
+posts.getDictionary()                // KObject berkunci primary key
+```
+
+## Menyembunyikan dan menambah atribut
+
+Method serialisasi berlaku untuk semua anggotanya: `makeVisible`, `makeHidden`, `mergeVisible`, `mergeHidden`, `setVisible`, `setHidden`, `append`, `setAppends`, `withoutAppends`, `toArray`, dan `toJSON`. Lihat [Serialisasi](/docs/serialization/).
+
+## Koleksi sendiri
+
+`newCollection(models)` pada model adalah hook-nya: timpa untuk mengembalikan turunan `Models`.
+
+```ts
+import { Model, Models } from "fluent-ts"
+
+class PostCollection extends Models<Post> {
+    titles() {
+        return Array.from(this, post => post.title)
+    }
+}
+
+class Post extends Model {
+    declare title: string
+
+    override newCollection(models: Iterable<this> = []): Models<this> {
+        const collection = new PostCollection()
+        collection.push(...models)
+
+        return collection as unknown as Models<this>
+    }
+}
+```
+
+:::caution[Beda dari Laravel]
+- `find` dengan callback berperilaku seperti JavaScript (`undefined` kalau tidak ketemu). Dengan key, hasilnya `null`, seperti `Model.find`.
+- `unique` dan `except` **tidak** di-override: `KArray` sudah punya keduanya (per nilai dan per field), jadi keduanya tidak membandingkan primary key. Pakai `only`, `diff`, atau `getDictionary`.
+- `filter`, `slice`, dan sejenisnya mengembalikan `Models` (array species), begitu juga `map`, walau callback-nya tidak mengembalikan model. Panggil `modelKeys` dan method model lain hanya pada daftar model.
+- `fresh` menerima argumen relasi tetapi mengabaikannya sampai ada relasi (fase 5). `load`, `loadMissing`, `loadCount`, dan kawan-kawan juga menunggu fase itu.
+- `getDictionary` berupa `KObject`, dan JavaScript mengurutkan key bilangan bulat naik (PHP mempertahankan urutan sisip).
+:::

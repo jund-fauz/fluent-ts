@@ -1,0 +1,103 @@
+---
+title: "Paginasi"
+description: "paginate, simplePaginate, dan cursorPaginate dengan bentuk JSON yang sama dengan Laravel."
+---
+import Since from '../../../components/Since.astro'
+
+<Since phase={1} lang="id" />
+
+Tiga jenis paginasi, sama dengan Laravel dan dengan bentuk JSON yang sama: `paginate` (tahu total dan halaman terakhir), `simplePaginate` (hanya tahu ada halaman berikutnya atau tidak), dan `cursorPaginate` (berbasis kursor, tanpa `offset`). Ketiganya ada di query builder dan di model.
+
+## paginate
+
+```ts
+const page = await User.where("name", "like", "J%").orderBy("id").paginate(15)
+
+page.items()          // model di halaman ini
+page.total()          // jumlah seluruhnya
+page.currentPage()    // 1
+page.lastPage()
+page.hasMorePages()
+page.nextPageUrl()    // string | null
+page.previousPageUrl()
+page.firstItem()      // nomor urut item pertama, atau null
+page.lastItem()
+
+JSON.stringify(page)  // sama dengan paginator Laravel
+```
+
+Signature lengkapnya: `paginate(perPage = 15, columns = ["*"], pageName = "page", page?, total?)`. `perPage` boleh fungsi yang menerima total. `total` boleh angka atau fungsi, supaya hitungan total bisa dilewati atau dihitung sendiri. Di model, `perPage` bawaannya `static perPage` model (15).
+
+Bentuk JSON (contoh halaman 2 dari 3, 40 data, `path` `https://example.com/users`):
+
+```json
+{
+  "current_page": 2,
+  "data": [{ "id": 16 }, { "id": 17 }],
+  "first_page_url": "https://example.com/users?page=1",
+  "from": 16,
+  "last_page": 3,
+  "last_page_url": "https://example.com/users?page=3",
+  "links": [
+    { "url": "https://example.com/users?page=1", "label": "&laquo; Previous", "active": false },
+    { "url": "https://example.com/users?page=1", "label": "1", "active": false },
+    { "url": "https://example.com/users?page=2", "label": "2", "active": true },
+    { "url": "https://example.com/users?page=3", "label": "3", "active": false },
+    { "url": "https://example.com/users?page=3", "label": "Next &raquo;", "active": false }
+  ],
+  "next_page_url": "https://example.com/users?page=3",
+  "path": "https://example.com/users",
+  "per_page": 15,
+  "prev_page_url": "https://example.com/users?page=1",
+  "to": 17,
+  "total": 40
+}
+```
+
+## simplePaginate
+
+```ts
+const page = await User.orderBy("id").simplePaginate(15)
+
+page.hasMorePages()
+page.nextPageUrl()
+page.toArray()   // current_page, current_page_url, data, first_page_url, from, next_page_url, path, per_page, prev_page_url, to
+```
+
+`simplePaginate` mengambil `perPage + 1` baris untuk tahu ada halaman berikutnya, dan tidak menjalankan `count`.
+
+## cursorPaginate
+
+```ts
+const page = await User.orderBy("id").cursorPaginate(15)
+
+page.items()
+page.nextCursor()?.encode()   // string untuk dikirim ke klien, atau undefined
+page.hasMorePages()
+
+// Halaman berikutnya: kursor dari request sebelumnya.
+const next = await User.orderBy("id").cursorPaginate(15, ["*"], "cursor", request.query.cursor)
+```
+
+`cursorPaginate` butuh `orderBy`, dan hanya mendukung urutan berdasarkan nama kolom. Kursornya memuat nilai kolom urutan dari baris terakhir (atau pertama) halaman itu, dikodekan base64url. JSON-nya: `data`, `path`, `per_page`, `next_cursor`, `next_page_url`, `prev_cursor`, `prev_page_url`.
+
+## Halaman dan URL saat ini
+
+fluent-ts tidak terikat ke framework HTTP, jadi halaman, path, dan kursor saat ini tidak dibaca dari request. Daftarkan resolver sekali saat aplikasi mulai (padanan `Paginator::currentPageResolver` di Laravel). Tanpa itu, halamannya 1 dan path-nya `/`.
+
+```ts
+import { AbstractPaginator } from "fluent-ts"
+
+AbstractPaginator.currentPathResolver(() => "https://example.com/users")
+AbstractPaginator.currentPageResolver(pageName => Number(new URL(currentUrl).searchParams.get(pageName)) || 1)
+AbstractPaginator.currentCursorResolver(cursorName => new URL(currentUrl).searchParams.get(cursorName))
+
+// Atau per paginator:
+page.withPath("/members").appends({ sort: "name" }).fragment("list")
+```
+
+`appends(key, value)` menambah query string di tiap URL, `fragment(...)` menambah `#fragment`, dan `through(fn)` mengubah tiap item (padanan `through` Laravel). `getCollection()` dan `items()` mengembalikan item halaman ini.
+
+:::caution[Beda dari Laravel]
+Label tautan di `links` memakai bahasa Inggris Laravel (`&laquo; Previous`, `Next &raquo;`) dan tidak diterjemahkan. Halaman, path, dan kursor saat ini berasal dari resolver, bukan dari request HTTP.
+:::

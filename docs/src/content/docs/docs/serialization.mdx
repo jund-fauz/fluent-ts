@@ -1,0 +1,79 @@
+---
+title: "Serialisasi"
+description: "toArray dan toJSON, hidden, visible, appends, dan format tanggal di JSON."
+---
+import Since from '../../../components/Since.astro'
+
+<Since phase={3} lang="id" />
+
+Serialisasi mengubah model menjadi objek biasa atau JSON, seperti `toArray()` dan `toJson()` di Eloquent.
+
+```ts
+import { Attribute, attribute, Model } from "fluent-ts"
+
+class User extends Model {
+    static override hidden = ["password"]
+    static override appends = ["display_name"]
+
+    declare id: number
+    declare name: string
+    declare password: string
+    declare display_name: string
+
+    @attribute protected displayName() {
+        return Attribute.get((_value, attributes) => `Pak ${attributes.name}`)
+    }
+}
+
+const user = await User.find(1)
+
+user.toArray()          // objek biasa
+JSON.stringify(user)    // memanggil toJSON() otomatis
+JSON.stringify(await User.all())   // Models juga punya toJSON()
+```
+
+Hasilnya memuat atribut yang terlihat dengan cast, accessor, dan tanggal yang sudah diserialisasi, lalu atribut `appends`. `password` tidak ikut.
+
+## Menyembunyikan atribut
+
+```ts
+static override hidden = ["password", "remember_token"]    // tidak pernah ikut
+static override visible = ["id", "name"]                   // kalau diisi, hanya ini yang ikut
+static override appends = ["display_name"]                 // accessor yang ikut ditambahkan
+```
+
+Per instance, tanpa mengubah class:
+
+```ts
+user.makeHidden("email")
+user.makeVisible("password")
+user.makeVisibleIf(user.id === 1, "password")      // juga makeHiddenIf
+user.setHidden(["email"])      // mengganti seluruh daftar
+user.setVisible(["id", "name"])
+user.mergeHidden(["email"])    // juga mergeVisible
+user.append("display_name")
+user.setAppends(["display_name"])
+user.withoutAppends()
+user.getHidden()               // juga getVisible, getAppends, hasAppended
+```
+
+Pada `Models`, method yang sama berlaku untuk semua anggotanya, lihat [koleksi `Models`](/docs/models-collection/).
+
+## Format tanggal
+
+Tanggal di JSON ditulis seperti Carbon di Laravel: ISO 8601 UTC dengan mikrodetik, misalnya `2026-12-20T14:18:26.000000Z`. Cast `datetime:Y-m-d` menulis tanggalnya dengan format itu. Untuk mengganti format semua tanggal, timpa `serializeDate` di model.
+
+```ts
+class Post extends Model {
+    static override casts = { published_at: "datetime:Y-m-d" }
+    declare published_at: Temporal.ZonedDateTime | null
+}
+
+JSON.stringify(post)   // { ..., "published_at": "2026-12-20", "created_at": "2026-12-20T14:18:26.000000Z" }
+```
+
+Nilai cast `collection`, `AsCollection`, dan sejenisnya ditulis sebagai array atau objek biasa. Cast class bisa mengatur tampilannya sendiri lewat `SerializesCastableAttributes.serialize`.
+
+:::note[Relasi]
+Laravel juga menyertakan relasi yang sudah dimuat di `toArray()`. Relasi belum ada di fluent-ts (fase 5), jadi belum ada yang diserialisasi.
+:::

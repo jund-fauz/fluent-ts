@@ -1,0 +1,19 @@
+---
+title: "Google Sheets driver"
+description: "Plan for a Google Sheets driver: one tab as one table."
+sidebar:
+  badge: Coming soon
+---
+
+:::note[Coming soon]
+This page is a placeholder. This feature is not built yet; it is in the plan (phase 4b). What follows is the plan, not what is available, and it may change.
+:::
+
+## Planned
+
+- One tab is one table, row 1 is the column header, and one row is one record.
+- Access through the REST API with `fetch`, with a service account, OAuth, or an API key (read only).
+- `where`, `orderBy`, `limit` and aggregates run in JavaScript. `join` and raw SQL are not supported.
+- Presentation (formatting, merging, colours) is not part of fluent-ts.
+
+The status of every phase is in [Status and support limits](/en/docs/status/).

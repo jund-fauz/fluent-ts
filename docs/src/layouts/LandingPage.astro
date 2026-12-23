@@ -1,0 +1,36 @@
+---
+import CopyBox from '../components/CopyBox';
+import HeroDemo from '../components/HeroDemo';
+import { button, Cta, Faq, Features, FromLaravel, Footer, Header, Support } from '../components/Landing';
+import { site } from '../config';
+import type { Copy } from '../i18n/id';
+import { pathOf } from '../i18n/paths';
+import Base from './Base.astro';
+
+interface Props { t: Copy }
+const { t } = Astro.props;
+---
+<Base t={t}>
+  <Header t={t} />
+  <main id="isi">
+    <section class="band grid items-center gap-x-14 gap-y-12 bg-primary pt-10 pb-16 text-white lg:grid-cols-[5fr_7fr] lg:pt-14 lg:pb-24">
+      <div>
+        <h1 class="text-4xl sm:text-5xl xl:text-[3.5rem]">{t.hero.title}</h1>
+        <p class="mt-5 max-w-[36rem] text-lg">{t.hero.body}</p>
+        <CopyBox client:load command={site.install} label={t.hero.install} copy={t.copy.action} done={t.copy.done} />
+        <p class="mt-4 max-w-md font-semibold">{t.hero.note}</p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a href={pathOf('docs', t.lang)} class={`${button} bg-accent text-secondary hover:bg-white`}>{t.hero.start}</a>
+          <a href="#fitur" class={`${button} border-2 border-white hover:bg-white hover:text-primary`}>{t.hero.more}</a>
+        </div>
+      </div>
+      <div class="min-w-0"><HeroDemo client:load t={t.demo} /></div>
+    </section>
+    <Features t={t} />
+    <FromLaravel t={t} />
+    <Support t={t} />
+    <Faq t={t} />
+    <Cta t={t} />
+  </main>
+  <Footer t={t} />
+</Base>

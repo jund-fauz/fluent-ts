@@ -1,0 +1,78 @@
+---
+title: "Instalasi"
+description: "Persyaratan, cara memasang fluent-ts, dan menyiapkan koneksi pertama."
+---
+import Since from '../../../components/Since.astro'
+
+<Since phase={0} lang="id" />
+
+## Persyaratan
+
+- **Bun 1.4 atau lebih baru.** Bun adalah runtime first-class: semua fitur dirancang dan dites di Bun lebih dulu.
+- **TypeScript 7** (peer dependency), untuk type `Temporal` dan decorator standar (`@attribute`).
+- Salah satu database: **SQLite**, **MariaDB**, atau **PostgreSQL**. MySQL tersambung lewat driver MariaDB tetapi belum didukung resmi.
+
+Runtime lain (Node, Deno) belum punya driver database. Lihat [Status dan batas dukungan](/docs/status/).
+
+## Memasang
+
+:::caution[Belum dipublikasikan]
+fluent-ts belum ada di npm, jadi perintah di bawah baru bisa dipakai setelah rilis pertama. Sebelum itu, ambil kodenya dari [repo](https://github.com/jund-fauz/fluent-ts).
+:::
+
+```sh
+bun add fluent-ts
+```
+
+## Koneksi pertama
+
+Daftarkan satu driver sebagai koneksi `default`. Skema URL menentukan dialect-nya: `sqlite://`, `mariadb://`, `mysql://`, atau `postgres://`.
+
+```ts
+import { DB } from "fluent-ts"
+import { BunDriver } from "fluent-ts/bun"
+
+DB.addConnection(new BunDriver("sqlite://app.db"))
+```
+
+Bun membaca file `.env` sendiri, jadi alamat database biasanya diambil dari `Bun.env`:
+
+```ts
+DB.addConnection(new BunDriver(Bun.env.DATABASE_URL!))
+```
+
+Lebih lanjut ada di [Koneksi dan DB](/docs/connections/).
+
+## Model pertama
+
+Buat file model dengan CLI:
+
+```sh
+bun fluent make:model BlogPost
+```
+
+Perintah itu menulis `src/Models/BlogPost.ts`:
+
+```ts
+import { Model } from "fluent-ts"
+
+export class BlogPost extends Model {
+    declare id: number
+}
+```
+
+Tabelnya otomatis `blog_posts` (snake_case jamak dari nama class), seperti Laravel. Tambahkan kolom lain dengan `declare`. Selengkapnya di [Memulai dengan model](/docs/eloquent-getting-started/) dan [CLI](/docs/cli/).
+
+## Variabel lingkungan
+
+Beberapa fitur membaca variabel lingkungan yang sama dengan Laravel:
+
+| Variabel | Dipakai oleh | Default |
+|---|---|---|
+| `APP_TIMEZONE` | zona waktu aplikasi untuk tanggal | `UTC` |
+| `APP_KEY`, `APP_PREVIOUS_KEYS`, `APP_CIPHER` | cast `encrypted` | tidak ada |
+| `HASH_DRIVER`, `BCRYPT_ROUNDS` | cast `hashed` | `bcrypt` |
+
+:::note[Decorator di Node]
+Di Node, `@attribute` butuh build `tsc`, karena type stripping Node tidak menjalankan decorator. Di Bun tidak perlu langkah tambahan.
+:::

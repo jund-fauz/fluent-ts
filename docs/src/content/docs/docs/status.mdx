@@ -1,0 +1,57 @@
+---
+title: "Status dan batas dukungan"
+description: "Bagian mana yang sudah jadi, database dan runtime yang didukung, serta batas yang sudah diketahui."
+---
+import Since from '../../../components/Since.astro'
+
+<Since phase={0} lang="id" />
+
+fluent-ts dibangun per fase, dan setiap fase dites ke database asli sebelum dianggap selesai. Rencana lengkapnya ada di `notes/rencana-eloquent.md` di repo.
+
+## Yang sudah jadi
+
+| Bagian | Fase | Keadaan |
+|---|---|---|
+| Koneksi, `DB`, transaksi, CLI | 0 | Selesai |
+| Query builder (select, where, join, union, agregat, chunk/lazy, insert, upsert, update, delete, lock, paginasi) | 1 | Selesai |
+| Inti model (find, save, create, update, delete, mass assignment, timestamps, pelacakan perubahan) | 2 | Selesai |
+| Cast, accessor dan mutator, serialisasi (`hidden`, `appends`) | 3 | Selesai |
+| Collection: `KArray`/`KObject` dan `Models` | 4 | Selesai (lihat batasnya di bawah) |
+| Driver Google Sheets | 4b | Segera hadir |
+| Relasi dan eager loading | 5 | Segera hadir |
+| Scope dan soft delete | 6 | Segera hadir |
+| Event dan observer | 7 | Segera hadir |
+| Schema builder, migrasi, seeder, factory | 8 | Segera hadir |
+| Read/write connection, API Resource | 9 | Segera hadir |
+
+## Database
+
+| Database | Dukungan |
+|---|---|
+| SQLite | Didukung, diuji ke database asli |
+| MariaDB | Didukung, diuji ke server asli |
+| PostgreSQL | Didukung, diuji ke server asli |
+| MySQL | **Belum resmi.** Koneksi memakai driver dan grammar MariaDB (`mysql://`), dan belum diuji ke server MySQL asli |
+
+Fitur yang MySQL dan MariaDB tidak sama-sama punya dicatat satu per satu, dan yang tidak dicatat dianggap sama dengan MariaDB. Sekarang ada dua: `INSERT ... RETURNING` (MariaDB 10.5+, PostgreSQL, SQLite 3.35+, bukan MySQL) dan `join lateral` (MySQL 8.0.14+ dan PostgreSQL, bukan MariaDB atau SQLite). Keduanya bisa dicek dengan `supports(dialect, feature)`.
+
+## Runtime
+
+- **Bun 1.4+**: first-class. `BunDriver` memakai `Bun.sql`, cast `hashed` memakai `Bun.password`.
+- **Node dan Deno**: belum ada driver database. Inti hanya bergantung pada interface `Driver`, jadi driver bisa ditambah nanti. Di Node, decorator `@attribute` butuh build `tsc`, dan `Temporal` memakai `temporal-polyfill` yang ikut terpasang (tanpa dipasang global).
+
+## Batas yang sudah diketahui
+
+- `cursor()` memuat semua baris sekaligus (`Bun.sql` belum streaming). Untuk hemat memori pakai `lazy()` atau `chunk()`.
+- `whereJsonContains` dan `whereFullText` tidak didukung di SQLite (melempar error), sama seperti Laravel.
+- `joinLateral` hanya di PostgreSQL (dan MySQL secara teori).
+- Memperbarui satu path di dalam kolom JSON (`update({ "meta.lang": "id" })`, padanan `json_set`) belum didukung dan melempar error yang jelas. Ganti seluruh kolomnya.
+- `saveQuietly`, `updateQuietly`, `deleteQuietly` sama dengan versi biasanya sampai ada event (fase 7).
+- `forceDelete()` sama dengan `delete()` sampai ada soft delete (fase 6).
+- `push()` sama dengan `save()` sampai ada relasi (fase 5), dan `preventLazyLoading` hanya disimpan untuk fase itu.
+- `unique` dan `except` pada `Models` tidak dibandingkan per primary key. Lihat [Koleksi `Models`](/docs/models-collection/).
+- Mass assignment tidak mengecek apakah kolom ada di tabel (Laravel melakukannya lewat query skema).
+
+## Perbedaan dengan README
+
+Dokumentasi ini mengikuti kode di `src/`. README repo memakai `declare created_at: string` di salah satu contohnya, padahal kolom timestamp dibaca sebagai `Temporal.ZonedDateTime` (lihat [Cast dan accessor](/docs/casts-accessors/)).

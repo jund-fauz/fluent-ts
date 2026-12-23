@@ -1,0 +1,118 @@
+---
+title: "Koneksi dan DB"
+description: "Mendaftarkan koneksi, memakai beberapa koneksi bernama, query mentah, dan log query."
+---
+import Since from '../../../components/Since.astro'
+
+<Since phase={0} lang="id" />
+
+`DB` adalah padanan facade `DB` milik Laravel: tempat semua koneksi bernama dan jalan pintas ke koneksi default.
+
+## Mendaftarkan koneksi
+
+```ts
+import { DB } from "fluent-ts"
+import { BunDriver } from "fluent-ts/bun"
+
+// Koneksi pertama bernama "default".
+DB.addConnection(new BunDriver("postgres://user:pass@host/db"))
+
+// Koneksi lain, dengan nama dan opsi.
+DB.addConnection(new BunDriver("mariadb://user:pass@host/db"), "mariadb", { returnPlainObject: true })
+
+DB.connection("mariadb").table("users").get()
+DB.setDefaultConnection("mariadb")
+```
+
+`addConnection(driver, name = "default", options = {})` mengembalikan `Connection`. Beda dari Laravel: koneksi dibuat dari instance driver, bukan array konfigurasi.
+
+`BunDriver` membaca dialect dari skema URL:
+
+| Skema | Dialect |
+|---|---|
+| `sqlite://` | `sqlite` |
+| `mariadb://` | `mariadb` |
+| `mysql://` | `mysql` (memakai grammar MariaDB, belum resmi) |
+| `postgres://` | `pgsql` |
+
+Opsi kedua `BunDriver` adalah opsi `Bun.sql`, ditambah `dialect` untuk menimpa dialect dari URL (misalnya server MySQL di balik URL `mariadb://`). Untuk PostgreSQL, `BunDriver` mematikan prepared statement yang di-cache kecuali kamu mengisi `prepare` sendiri, karena dengan cache itu `Bun.sql` menyimpan string yang dikirim ke kolom `json`/`jsonb` sebagai string JSON.
+
+### Opsi koneksi
+
+| Opsi | Default | Efek |
+|---|---|---|
+| `returnPlainObject` | `false` | `true` mengembalikan array dan objek biasa, bukan `KArray` dan `KObject` (lihat [Collection](/docs/collections/)). Satu query bisa menimpanya dengan `options()` |
+
+## Mengelola koneksi
+
+```ts
+DB.getDefaultConnection()   // "default"
+DB.getConnections()         // semua Connection
+await DB.purge("mariadb")   // menutup koneksi dan melupakannya
+```
+
+`DB.connection(name?)` melempar `Error` kalau koneksinya belum terdaftar: `Database connection [nama] not configured.` Satu model bisa memakai koneksi tertentu lewat `static override connection = "mariadb"`, atau satu query lewat `User.on("mariadb")`.
+
+## Query mentah
+
+SQL ditulis dengan placeholder `?` di semua dialect. Untuk PostgreSQL, fluent-ts mengubahnya menjadi `$1`, `$2` sebelum dikirim.
+
+```ts
+const rows = await DB.select("select * from users where votes > ?", [100])
+const one = await DB.selectOne("select * from users where id = ?", [1])  // baris atau null
+
+await DB.insert("insert into users (name) values (?)", ["Ana"])          // true
+const updated = await DB.update("update users set votes = ? where id = ?", [1, 1])  // jumlah baris
+const deleted = await DB.delete("delete from users where votes = ?", [0])           // jumlah baris
+
+await DB.statement("create table t (id integer)")
+await DB.affectingStatement("update users set votes = 0")  // jumlah baris
+await DB.unprepared("pragma journal_mode = wal")           // tanpa binding dan prepared statement
+```
+
+Nilai binding diolah seperti Laravel: tanggal (`Date`, Temporal) ditulis dalam format tanggal grammar, dan boolean menjadi `1`/`0` kecuali di PostgreSQL.
+
+`DB.raw(value)` membuat `Expression`, potongan SQL yang tidak di-quote:
+
+```ts
+const rows = await DB.table("users").select(DB.raw("count(*) as total")).get()
+```
+
+:::caution[Hati-hati dengan SQL mentah]
+Isi `DB.raw` dan method `*Raw` dimasukkan apa adanya ke SQL. Jangan memasukkan input pengguna ke dalamnya; kirim lewat binding.
+:::
+
+## Log query
+
+```ts
+DB.listen(query => console.log(query.sql, query.bindings, query.time))
+
+DB.enableQueryLog()
+await DB.table("users").get()
+const log = DB.getQueryLog()   // QueryExecuted[]
+DB.flushQueryLog()
+DB.disableQueryLog()
+```
+
+Setiap `QueryExecuted` berisi `sql`, `bindings`, `time` (milidetik), `connectionName`, dan `connection`. `listen` dipanggil untuk setiap query, juga saat log mati.
+
+## Error
+
+Error dari driver dibungkus `QueryException`, yang menyimpan `connectionName`, `sql`, `bindings`, dan `cause`. Pesannya memuat SQL dengan binding terisi, seperti Laravel. Pelanggaran unique index atau primary key menjadi `UniqueConstraintViolationException` (turunan `QueryException`), dikenali per dialect.
+
+## Driver sendiri
+
+`Driver` adalah interface kecil. Inti tidak pernah mengimpor driver tertentu, jadi runtime lain bisa menambah driver sendiri:
+
+```ts
+import type { Driver } from "fluent-ts"
+
+declare const driver: Driver
+// dialect: "sqlite" | "mariadb" | "mysql" | "pgsql"
+// run(sql, bindings): Promise<{ rows, affectedRows, lastInsertId }>
+// unprepared(sql): Promise<void>
+// reserve(): sesi yang terikat ke satu koneksi fisik, untuk transaksi
+// close(): Promise<void>
+```
+
+Baru `BunDriver` yang ada. Lihat [Status dan batas dukungan](/docs/status/).

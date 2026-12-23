@@ -1,0 +1,147 @@
+import type { Copy } from './id';
+
+/** English landing text. Same shape as `id.ts` (a test keeps them in step). */
+export const en: Copy = {
+  lang: 'en',
+  path: '/en/',
+  meta: {
+    title: 'fluent-ts: Eloquent for TypeScript',
+    description:
+      "A query builder and ORM for TypeScript that works like Laravel's Eloquent: the same method names, arguments, defaults and results. Bun first, with SQLite, MariaDB and PostgreSQL.",
+  },
+  nav: {
+    label: 'Main navigation',
+    skip: 'Skip to content',
+    docs: 'Documentation',
+    features: 'Features',
+    support: 'Support',
+    faq: 'FAQ',
+    switchTo: 'Bahasa Indonesia',
+    github: 'GitHub',
+  },
+  hero: {
+    title: 'Eloquent for TypeScript.',
+    body: "A query builder and ORM that works like Laravel's Eloquent: the same method names, arguments, defaults and results, with types for your models' columns. Bun first, with SQLite, MariaDB and PostgreSQL.",
+    start: 'Start reading',
+    more: 'See features',
+    install: 'Install command',
+    note: 'Pre-release (alpha): fluent-ts is not published to npm yet, and the API can change in any 0.x version. Do not use it in production.',
+  },
+  copy: { action: 'Copy', done: 'Copied' },
+  demo: {
+    label: 'Code sample and the SQL it generates',
+    tabs: 'Choose a database',
+    codeTitle: 'TypeScript',
+    sqlTitle: 'SQL sent',
+    bindings: 'Bindings',
+    note: 'This SQL comes from running the query against a stand-in driver that records the SQL.',
+  },
+  features: {
+    title: 'What is built',
+    body: 'Features are built in phases, and each phase is tested against real databases. The cards below only list what is already in the code.',
+    phase: 'Phase',
+    read: 'Read the docs',
+    cards: [
+      {
+        phase: '0',
+        title: 'Connections and transactions',
+        body: 'Several named connections through DB, a driver for Bun.sql, nested transactions with savepoints, and a query log.',
+        items: ['DB.addConnection and DB.connection', 'BunDriver: sqlite, mariadb, postgres', 'transaction, beginTransaction, commit, rollBack', 'listen and getQueryLog'],
+        link: '/en/docs/connections/',
+      },
+      {
+        phase: '1',
+        title: 'Query builder',
+        body: "Method names and results follow Laravel's query builder, with SQL per dialect.",
+        items: ['where, join, groupBy, union, subqueries', 'get, first, find, pluck, count, sum', 'chunk, lazy, insert, upsert, update, delete', 'paginate, simplePaginate, cursorPaginate'],
+        link: '/en/docs/query-builder/',
+      },
+      {
+        phase: '2',
+        title: 'Model core',
+        body: 'Models with typed columns, mass assignment, timestamps and change tracking, like Eloquent.',
+        items: ['find, create, save, update, delete', 'fillable and guarded', 'isDirty, wasChanged, refresh', 'where is checked against the model columns'],
+        link: '/en/docs/eloquent-getting-started/',
+      },
+      {
+        phase: '3',
+        title: 'Casts, accessors, serialization',
+        body: "Every built-in Laravel cast, accessors with a decorator, and the same JSON as Eloquent. The results are compared with real Eloquent.",
+        items: ['int, decimal, datetime, array, encrypted, hashed', 'enums and your own cast classes', '@attribute for accessors and mutators', 'hidden, visible, appends, toJSON'],
+        link: '/en/docs/casts-accessors/',
+      },
+      {
+        phase: '4',
+        title: 'Collections',
+        body: 'Query results are a KArray (an array with collection methods), and model results are Models, the Eloquent Collection counterpart.',
+        items: ['KArray and KObject from j-kompact', 'returnPlainObject and FluentConfig', 'Models: find, modelKeys, fresh, toQuery', 'contains, diff, only, merge'],
+        link: '/en/docs/collections/',
+      },
+    ],
+  },
+  soon: {
+    title: 'Coming soon',
+    body: 'These are planned but not built. Their pages in the docs are placeholders only.',
+    badge: 'Coming soon',
+    items: [
+      { phase: '4b', title: 'Google Sheets driver', body: 'One tab as one table.' },
+      { phase: '5', title: 'Relationships', body: 'hasMany, belongsTo, belongsToMany, eager loading.' },
+      { phase: '6', title: 'Scopes and soft deletes', body: 'Local scopes, global scopes, SoftDeletes.' },
+      { phase: '7', title: 'Events and observers', body: 'creating, saved, deleted, and observer classes.' },
+      { phase: '8', title: 'Migrations, seeders, factories', body: 'Schema builder, migrate, db:seed.' },
+      { phase: '9', title: 'Extras', body: 'Read/write connections and API Resources.' },
+    ],
+  },
+  laravel: {
+    title: 'Coming from Laravel?',
+    body: 'If you already write Eloquent, you almost already write fluent-ts. The main difference is one thing: everything that touches the database returns a Promise.',
+    php: 'Eloquent (PHP)',
+    ts: 'fluent-ts (TypeScript)',
+    points: [
+      'Defaults follow Laravel, including table names and snake_case columns.',
+      'Differences that cannot be avoided are marked "Differences from Laravel" on each page.',
+      'The docs have an Eloquent to fluent-ts equivalents table.',
+    ],
+    link: 'See every difference',
+  },
+  support: {
+    title: 'Support',
+    body: 'The limits are written down plainly, including what is not supported.',
+    dialects: 'Databases',
+    runtimes: 'Runtimes',
+    dialectItems: [
+      { name: 'SQLite', state: 'Supported', body: 'Tested against a real database.' },
+      { name: 'MariaDB', state: 'Supported', body: 'Tested against a real server.' },
+      { name: 'PostgreSQL', state: 'Supported', body: 'Tested against a real server.' },
+      { name: 'MySQL', state: 'Not official', body: 'Goes through the MariaDB driver and grammar, not tested against a real MySQL server.' },
+    ],
+    runtimeItems: [
+      { name: 'Bun 1.4 or newer', state: 'First-class', body: 'Everything is designed and tested on Bun first.' },
+      { name: 'Node and Deno', state: 'Not yet', body: 'The core uses a Driver interface, but only BunDriver exists. Decorators on Node need a tsc build.' },
+    ],
+    link: 'Status and support limits',
+  },
+  faq: {
+    title: 'Common questions',
+    items: [
+      { q: 'Can I use it in production?', a: 'Not yet. fluent-ts is pre-release (alpha) and not published to npm. The API can change in any 0.x version without notice, and relationships and parts of Eloquent are still missing.' },
+      { q: 'Why Bun first?', a: 'Bun is the first-class runtime: BunDriver uses Bun.sql, and password hashing uses Bun.password. Other runtimes come later through the Driver interface, but no driver other than BunDriver exists.' },
+      { q: 'Are the results exactly the same as Laravel?', a: 'Defaults follow Laravel. The cast behaviour is compared with real Eloquent (139 cases). What cannot be the same, for example because JavaScript has no synchronous __get, is marked "Differences from Laravel".' },
+      { q: 'Is MySQL supported?', a: 'Not officially. A MySQL connection uses the MariaDB driver and grammar, and is not tested against a real MySQL server.' },
+      { q: 'When will relationships (hasMany, belongsTo) arrive?', a: 'That is phase 5 of the plan and is not built. Its page already exists in the docs as a "Coming soon" placeholder.' },
+      { q: 'Who writes the code?', a: 'The maintainer decides the design, the API names and the scope. An AI agent writes most of the code, tests and notes, and every change is reviewed before it is merged. Each design decision is recorded in the repo.' },
+      { q: 'Can I contribute?', a: 'Yes. Bug reports, feature ideas and pull requests are welcome; see CONTRIBUTING.md in the repo.' },
+    ],
+  },
+  cta: {
+    title: 'Start with the docs',
+    body: 'Introduction, installation, then the query builder and models. Every page has code examples checked against the source.',
+    docs: 'Open the docs',
+    github: 'View on GitHub',
+  },
+  footer: {
+    by: 'Made by Jundi',
+    license: 'MIT license',
+    note: 'Developed with an AI agent; the maintainer decides the design.',
+  },
+};

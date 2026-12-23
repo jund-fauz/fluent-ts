@@ -35,3 +35,8 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
 # Composer, only installed in the Codespace (tests/fixtures/README.md)
 tests/fixtures/vendor/
+
+# Situs dokumentasi (docs/)
+docs/node_modules
+docs/dist
+docs/.astro

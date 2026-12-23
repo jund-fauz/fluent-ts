@@ -1,0 +1,55 @@
+---
+title: "CLI"
+description: "make:model and config:types, the bun fluent commands."
+---
+import Since from '../../../../components/Since.astro'
+
+<Since phase={0} lang="en" />
+
+fluent-ts has a small CLI, the counterpart of `php artisan`. Run it from the project root with bun.
+
+```sh
+bun fluent make:model BlogPost                     # src/Models/BlogPost.ts, tabel "blog_posts"
+bun fluent make:model Person --table people --dir app/Models --force
+bun fluent config:types --plain                    # src/fluent.d.ts
+bun fluent --help
+```
+
+## make:model
+
+`bun fluent make:model <Name>` creates a model file. The name must be PascalCase (`BlogPost`), otherwise the command fails with `Invalid model name`.
+
+| Option | Meaning |
+|---|---|
+| `--table <name>` | the table name, when it is not the default (the snake_case plural of the model name) |
+| `--dir <path>` | the output directory (default `src/Models`) |
+| `--force` | overwrite an existing file |
+
+The result, like Laravel's stub, only writes `table` when it differs from the default:
+
+```ts
+import { Model } from "fluent-ts"
+
+export class Person extends Model {
+    static override table = "people"
+
+    declare id: number
+}
+```
+
+If the file already exists, the command fails with `... already exists, use --force to overwrite it`.
+
+## config:types
+
+`bun fluent config:types --plain|--mixed` writes the `FluentConfig` declaration so query result types match the `returnPlainObject` option. Exactly one of `--plain` or `--mixed` must be given. See [Collections](/en/docs/collections/).
+
+| Option | Meaning |
+|---|---|
+| `--plain` | every connection sets `returnPlainObject` (`returnPlainObject: true`) |
+| `--mixed` | only some connections or queries do (`returnPlainObject: boolean`) |
+| `--path <file>` | the declaration file (default `src/fluent.d.ts`) |
+| `--force` | overwrite an existing file |
+
+:::note[Coming soon]
+Other Laravel commands (`make:migration`, `make:seeder`, `make:factory`, `migrate`, `db:seed`, ...) are added in phase 8.
+:::

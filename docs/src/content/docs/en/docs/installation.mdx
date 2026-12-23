@@ -1,0 +1,78 @@
+---
+title: "Installation"
+description: "Requirements, how to install fluent-ts, and how to set up your first connection."
+---
+import Since from '../../../../components/Since.astro'
+
+<Since phase={0} lang="en" />
+
+## Requirements
+
+- **Bun 1.4 or newer.** Bun is the first-class runtime: everything is designed and tested on Bun first.
+- **TypeScript 7** (a peer dependency), for the `Temporal` types and standard decorators (`@attribute`).
+- One of these databases: **SQLite**, **MariaDB** or **PostgreSQL**. MySQL connects through the MariaDB driver but is not officially supported.
+
+Other runtimes (Node, Deno) have no database driver yet. See [Status and support limits](/en/docs/status/).
+
+## Installing
+
+:::caution[Not published yet]
+fluent-ts is not on npm, so the command below only works after the first release. Until then, get the code from the [repo](https://github.com/jund-fauz/fluent-ts).
+:::
+
+```sh
+bun add fluent-ts
+```
+
+## Your first connection
+
+Register one driver as the `default` connection. The URL scheme decides the dialect: `sqlite://`, `mariadb://`, `mysql://` or `postgres://`.
+
+```ts
+import { DB } from "fluent-ts"
+import { BunDriver } from "fluent-ts/bun"
+
+DB.addConnection(new BunDriver("sqlite://app.db"))
+```
+
+Bun reads the `.env` file by itself, so the database address usually comes from `Bun.env`:
+
+```ts
+DB.addConnection(new BunDriver(Bun.env.DATABASE_URL!))
+```
+
+More in [Connections and DB](/en/docs/connections/).
+
+## Your first model
+
+Create a model file with the CLI:
+
+```sh
+bun fluent make:model BlogPost
+```
+
+That writes `src/Models/BlogPost.ts`:
+
+```ts
+import { Model } from "fluent-ts"
+
+export class BlogPost extends Model {
+    declare id: number
+}
+```
+
+The table is `blog_posts` automatically (the snake_case plural of the class name), like Laravel. Add other columns with `declare`. More in [Getting started with models](/en/docs/eloquent-getting-started/) and [CLI](/en/docs/cli/).
+
+## Environment variables
+
+Some features read the same environment variables as Laravel:
+
+| Variable | Used by | Default |
+|---|---|---|
+| `APP_TIMEZONE` | the app time zone for dates | `UTC` |
+| `APP_KEY`, `APP_PREVIOUS_KEYS`, `APP_CIPHER` | the `encrypted` casts | none |
+| `HASH_DRIVER`, `BCRYPT_ROUNDS` | the `hashed` cast | `bcrypt` |
+
+:::note[Decorators on Node]
+On Node, `@attribute` needs a `tsc` build, because Node's type stripping does not run decorators. On Bun no extra step is needed.
+:::
