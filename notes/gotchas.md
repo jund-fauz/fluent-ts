@@ -32,6 +32,8 @@ Baca file ini sebelum mulai kerja, supaya masalah yang sama tidak dipecahkan ula
 - **Subclass tidak boleh mempersempit parameter rest method induk** (`where(...args: ModelWhereArgs<T>)` ditolak sebagai override). Jalan keluarnya type parameter di class induk (`Query\Builder<TRow, TWhere>`), dan pemanggilan internal lewat method tanpa type subclass (`addWhere`).
 - **`Parameters<Builder<T>['x']>` tidak bisa di-spread** kalau parameternya union tuple (`...args: OperatorArgs`): "A spread argument must either have a tuple type". Pakai type konkret (`Parameters<QueryBuilder['x']>`) atau tulis parameternya.
 - **Mapped type (`Pick`, `Omit`) mengganti `this` polimorfik dengan type asalnya**, jadi tidak bisa dipakai untuk meneruskan method builder yang berantai.
+- **`ReturnType<C["max"]>` pada method ber-overload memakai overload terakhir.** Di `Collection`, overload terakhir `where`/`max`/`min` adalah overload bayangan berbentuk `KArray` ([0021](decisions/0021-collection-di-fluent-ts.md)), jadi `ReturnType` memberi `number`, bukan `T | null`. Uji type lewat pemanggilan sungguhan: `const m = collect([1]).max(); const ok: null extends typeof m ? true : false = true` (tanpa `@ts-expect-error`).
+- **Dengan j-kompact 0.13.0, `bun run typecheck` gagal TS4114 di `Collection`** (method yang 0.13.0 sudah punya butuh `override`). Ini wajar sampai j-kompact naik ke ^0.14.0; cek type pakai tsconfig scratch yang menunjuk ke worktree j-kompact 0.14.0.
 
 ## Database uji coba
 
