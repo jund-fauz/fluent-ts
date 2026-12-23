@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keputusan fase 5 fluent-ts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111a26);--ink:light-dark(#1e2a3a,#e8eef6);--mute:light-dark(#4a5a6e,#a9b6c6);--line:light-dark(#d9e1ea,#2a3a50);--card:light-dark(#f4f7fb,#18243a);--blue:#3178c6;--navy:#1e2a3a;--yel:#f7df1e;--code:light-dark(#eef2f7,#0d1520)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.in{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;margin:0 0 .5em}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.6em}
+p{max-width:70ch}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+code{background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;margin:10px 0;line-height:1.5}
+pre code{background:none;padding:0}
+header.band{background:var(--blue);color:#fff}
+header p{color:#fff;font-size:18px}
+header code{background:rgba(255,255,255,.18);color:#fff}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;margin-top:24px}
+.sum a{display:block;background:#fff;color:var(--navy);text-decoration:none;padding:14px 16px;border-radius:10px}
+.sum a b{display:block;font-family:Outfit,sans-serif;font-size:18px}
+.sum a span{display:block;font-size:15px;margin-top:4px}
+.sum a i{font-style:normal;background:var(--yel);color:var(--navy);padding:0 6px;border-radius:4px;font-weight:600}
+nav.scroll{display:flex;gap:6px;white-space:nowrap;padding:10px max(5vw,16px);background:var(--navy);position:sticky;top:0;z-index:2;overflow-x:auto}
+nav a{color:#fff;text-decoration:none;padding:8px 12px;border-radius:6px;font-size:15px}
+nav a:hover,nav a:focus-visible{background:var(--blue);outline:none}
+section.dark{background:var(--navy);color:#e8eef6}
+section.dark code,section.dark pre{background:#0d1520;color:#e8eef6}
+section.dark .opt{background:#24344a;border-color:#33465f}
+section.dark .mute{color:#a9b6c6}
+.mute{color:var(--mute)}
+.q{border-top:1px solid var(--line);padding-top:28px;margin-top:36px}
+section.dark .q{border-color:#33465f}
+.q:first-of-type{border:0;margin-top:12px;padding-top:0}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:14px}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.opt h4{font-family:Outfit,sans-serif;font-size:18px;margin:0 0 6px}
+.opt ul{margin:6px 0 0;padding-left:20px}
+.opt li{margin:3px 0}
+.rec{border:3px solid var(--yel)}
+.tag{display:inline-block;background:var(--yel);color:var(--navy);font-size:13px;font-weight:600;padding:1px 8px;border-radius:4px;margin-bottom:8px}
+.tag.none{background:var(--line);color:var(--ink)}
+.plus::marker{content:"+  "}.minus::marker{content:"−  "}
+.why{background:var(--yel);color:var(--navy);border-radius:10px;padding:14px 16px;margin-top:14px;max-width:none}
+.why code{background:rgba(30,42,58,.1);color:var(--navy)}
+table{border-collapse:collapse;width:100%;margin-top:10px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tw{overflow-x:auto}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin-top:14px}
+.steps div{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.45}
+.steps b{display:block;font-family:Outfit,sans-serif;font-size:18px}
+footer.band{background:var(--blue);color:#fff}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band"><div class="in">
+<h1>Enam belas keputusan yang menahan fase 5</h1>
+<p>Fase 5 adalah relasi Eloquent (<code>hasMany</code>, <code>belongsTo</code>, eager loading, dan seterusnya). Belum ada kode yang ditulis; semua nama di halaman ini masih usulan. Kotak kuning adalah rekomendasi dari catatan rencana. Kalau catatan tidak memilih, ada label abu-abu "Catatan tidak memilih". Jawab cukup dengan nomornya, misalnya "1: A, 3: error, 11: [User]".</p>
+<div class="sum">
+<a href="#q1"><b>1. Cara mendeklarasikan relasi</b><span>Rekomendasi: <i>A</i>, method seperti Laravel <code>posts() { return this.hasMany(Post) }</code></span></a>
+<a href="#q2"><b>2. Nama properti data relasi</b><span>Rekomendasi: <i>relations</i>, dibaca lewat <code>user.relations.posts</code></span></a>
+<a href="#q3"><b>3. <code>getRelation</code> yang belum dimuat</b><span>Rekomendasi: <i>lempar error</i> yang jelas</span></a>
+<a href="#q4"><b>4. Lazy load async</b><span>Rekomendasi: <i>getRelationValue</i> async, relasi tidak thenable</span></a>
+<a href="#q5"><b>5. Pengganti <code>$with</code> / <code>$withCount</code></b><span>Catatan tidak memilih: <i>eagerLoad</i> atau <i>defaultWith</i></span></a>
+<a href="#q6"><b>6. Nama relasi tanpa argumen</b><span>Rekomendasi: <i>(i)</i> Proxy mencatat nama method</span></a>
+<a href="#q7"><b>7. Type "relasi sudah dimuat"</b><span>Rekomendasi: <i>ditunda</i>, 5a tanpa ini</span></a>
+<a href="#q8"><b>8. Kedalaman path <code>with('a.b.c')</code></b><span>Rekomendasi: <i>3 tingkat</i></span></a>
+<a href="#q9"><b>9. Morph map</b><span>Rekomendasi: <i>wajib</i> untuk relasi polimorfik</span></a>
+<a href="#q10"><b>10. Automatic eager loading</b><span>Rekomendasi: <i>tidak dibuat dulu</i></span></a>
+<a href="#q11"><b>11. Nama class di pesan error</b><span>Catatan tidak memilih: <i>[User]</i> atau <i>[App\Models\User]</i></span></a>
+<a href="#q12"><b>12. <code>whereIntegerInRaw</code></b><span>Rekomendasi: <i>tambahkan</i> ke <code>Query\Builder</code></span></a>
+<a href="#q13"><b>13. <code>snakeAttributes</code></b><span>Rekomendasi: <i>true</i>, default Laravel</span></a>
+<a href="#q14"><b>14. Urutan 5a → 5f</b><span>Rekomendasi: <i>urut</i>, rilis minor per langkah</span></a>
+<a href="#q15"><b>15. Bentuk through yang lancar</b><span>Rekomendasi: <i>hanya string</i> <code>through('cars').has('owner')</code></span></a>
+<a href="#q16"><b>16. Tabel nama (bagian 5 catatan)</b><span>Rekomendasi: <i>setuju</i>, kecuali ada yang kamu tolak</span></a>
+</div>
+</div></header>
+
+<nav class="scroll" aria-label="Bagian"><a href="#langkah">5a–5f</a><a href="#deklarasi">Deklarasi (1, 6)</a><a href="#membaca">Membaca relasi (2–4)</a><a href="#eager">Eager loading dan type (5, 7, 8, 10, 12)</a><a href="#poli">Polimorfik dan through (9, 15)</a><a href="#nama">Nama dan error (11, 13, 16)</a><a href="#urutan">Urutan (14)</a></nav>
+
+<section class="band" id="langkah"><div class="in">
+<h2>Pembagian langkah 5a–5f</h2>
+<p>Semua fitur relasi di dokumentasi Laravel 12 masuk lingkup, dibagi per prioritas. Tiap langkah selesai dengan tes SQLite, MariaDB, dan PostgreSQL, <code>bun run typecheck</code>, entri jurnal, decision, dan rilis minor (pertanyaan 14).</p>
+<div class="steps">
+<div><b>5a Inti</b><code>Relation</code>, <code>hasOne</code>/<code>hasMany</code>/<code>belongsTo</code>, relasi tersimpan di model, <code>with</code>/<code>load</code>, <code>toArray</code>, <code>preventLazyLoading</code>, simpan lewat relasi</div>
+<div><b>5b Keberadaan dan agregat</b><code>has</code>, <code>whereHas</code>, <code>whereRelation</code>, <code>withCount</code>/<code>withSum</code>/..., <code>loadCount</code> dan kawan-kawan</div>
+<div><b>5c Many-to-many</b><code>belongsToMany</code>, pivot, <code>attach</code>/<code>detach</code>/<code>sync</code>/<code>toggle</code></div>
+<div><b>5d Through dan one-of-many</b><code>hasOneThrough</code>, <code>hasManyThrough</code>, <code>latestOfMany</code>, <code>ofMany</code>, <code>one()</code></div>
+<div><b>5e Polimorfik</b><code>morphTo</code>, <code>morphMany</code>, <code>morphToMany</code>, morph map, <code>whereHasMorph</code>, <code>morphWith</code></div>
+<div><b>5f Pelengkap</b><code>touches</code>, <code>chaperone</code>, <code>withAttributes</code>, <code>resolveRelationUsing</code>, batas per induk di eager load, <code>*Quietly</code></div>
+</div>
+</div></section>
+
+<section class="band" id="deklarasi"><div class="in">
+<h2>Mendeklarasikan relasi</h2>
+<p class="mute">Bagaimana sebuah model menyatakan "user punya banyak post", dan dari mana Laravel tahu nama relasinya.</p>
+
+<div class="q" id="q1">
+<h3>1. Cara mendeklarasikan relasi</h3>
+<p>Fakta yang membentuk soal ini: atribut dibaca lewat Proxy yang mengembalikan member class lebih dulu, baru atribut. Kalau ada method <code>posts()</code>, maka <code>user.posts</code> selalu fungsi, bukan data (diselesaikan di pertanyaan 2–4).</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>A. Method yang mengembalikan objek relasi, persis Laravel</h4>
+<pre><code>class User extends Model {
+  declare id: number
+  posts() { return this.hasMany(Post) }
+  roles() { return this.belongsToMany(Role).withPivot('active') }
+}
+await user.posts().where('active', 1).get()</code></pre>
+<ul><li class="plus">Paling dekat dengan Laravel (default 0007)</li><li class="plus">Type relasi otomatis dari return type: <code>RelationKeys&lt;User&gt;</code> dan <code>RelatedOf&lt;User, 'posts'&gt;</code>, tidak ada yang ditulis dua kali</li><li class="plus">Key eksplisit dicek terhadap kolom (<code>hasMany(Post, 'author_id', 'id')</code>)</li><li class="plus">Impor melingkar antar file model aman</li><li class="minus"><code>user.posts</code> berisi fungsi, bukan data</li><li class="minus">Key default (tebakan dari nama class) tidak bisa dicek saat compile</li></ul></div>
+<div class="opt"><h4>B. Decorator <code>accessor</code>, gaya AdonisJS Lucid</h4>
+<pre><code>class User extends Model {
+  @hasMany(() =&gt; Post) accessor posts!: Models&lt;Post&gt;
+}
+user.posts                 // data
+await user.related('posts') // query</code></pre>
+<ul><li class="plus"><code>user.posts</code> langsung data</li><li class="minus">Bentuk definisi jauh dari Laravel</li><li class="minus">Jenis relasi (untuk <code>attach</code>, <code>sync</code>) hilang dari type property, kecuali type-nya dibuat gabungan data + relasi</li><li class="minus"><code>accessor</code> membuat field <code>#private</code> (gotcha Proxy), harus diganti total oleh decorator</li></ul></div>
+<div class="opt"><h4>C. Decorator dengan nama method lain, seperti <code>@attribute</code> di fase 3</h4>
+<pre><code>class User extends Model {
+  declare posts: Models&lt;Post&gt;
+  @relation('posts') postsRelation() {
+    return this.hasMany(Post)
+  }
+}
+user.posts                    // data
+user.postsRelation().get()    // query</code></pre>
+<ul><li class="plus"><code>user.posts</code> jadi data</li><li class="minus">Type ditulis dua kali, bisa tidak cocok</li><li class="minus">Nama method beda dari Laravel</li><li class="minus"><code>with('posts')</code> hanya bisa diberi type lewat konvensi akhiran <code>Relation</code></li></ul></div>
+</div>
+<p class="mute">Opsi D (definisi statis <code>static relations = { ... }</code>, gaya Objection) sudah ditolak di catatan: jauh dari Laravel, dan <code>this</code> model tidak tersedia untuk relasi yang bergantung pada atribut.</p>
+<p class="why"><b>Kenapa A:</b> paling dekat dengan Laravel dan satu-satunya yang memberi type relasi tanpa duplikasi. Masalah akses data diselesaikan di pertanyaan 2 sampai 4. Kalau kamu lebih suka <code>user.posts</code> sebagai data, jalannya opsi C.</p>
+</div>
+
+<div class="q" id="q6">
+<h3>6. Dari mana nama relasi untuk <code>belongsTo()</code> dan <code>morphTo()</code> tanpa argumen</h3>
+<p>Laravel menebak nama relasi dari nama method pemanggil (<code>debug_backtrace</code>): <code>author()</code> jadi <code>author_id</code>, <code>commentable()</code> jadi <code>commentable_type</code>/<code>commentable_id</code>. JS tidak punya padanan yang andal. Berlaku kalau kamu memilih A di pertanyaan 1.</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>(i) Proxy mencatat nama method</h4>
+<pre><code>class Post extends Model {
+  author() { return this.belongsTo(User) }     // author_id
+}
+class Comment extends Model {
+  commentable() { return this.morphTo() }      // commentable_type / _id
+}</code></pre>
+<p>Saat <code>post.author</code> dibaca, Proxy mengembalikan pembungkus (di-cache per fungsi, identitas tetap) yang mencatat nama <code>author</code> selama method jalan. <code>with('author')</code> memanggil method lewat nama, jadi sudah tahu.</p>
+<ul><li class="plus">Kode sama persis dengan Laravel, termasuk <code>morphTo()</code> tanpa argumen yang sangat umum</li><li class="minus">Perlu mekanisme khusus di Proxy</li></ul></div>
+<div class="opt"><h4>(ii) Baca <code>new Error().stack</code></h4>
+<pre><code>// kode pemakai sama dengan (i)
+commentable() { return this.morphTo() }</code></pre>
+<ul><li class="plus">Kode pemakai sama dengan Laravel</li><li class="minus">Rapuh: minify, bundler, dan beda runtime mengubah isi stack</li></ul></div>
+<div class="opt"><h4>(iii) Nama wajib ditulis kalau beda dengan nama class</h4>
+<pre><code>author() { return this.belongsTo(User, 'author_id') }
+commentable() { return this.morphTo('commentable') }</code></pre>
+<ul><li class="plus">Paling sederhana, tanpa trik</li><li class="minus">Beda dari Laravel untuk <code>morphTo()</code> tanpa argumen, yang sangat umum</li></ul></div>
+</div>
+<p class="why"><b>Kenapa (i):</b> kode pindahan dari Laravel jalan apa adanya dan tidak bergantung pada format stack trace tiap runtime.</p>
+</div>
+</div></section>
+
+<section class="band dark" id="membaca"><div class="in">
+<h2>Membaca relasi yang sudah dimuat</h2>
+<p class="mute">Di Laravel <code>$user->posts</code> sinkron: kalau belum dimuat, query jalan saat itu juga. Di JS akses database selalu async, jadi tidak ada padanan persis. <b>⚠ Beda dari PHP</b> apa pun pilihannya. Rekomendasi catatan untuk paket ini: <code>relations</code> + <code>getRelationValue</code> + <code>load</code>/<code>with</code> + query relasi. Opsi "relasi thenable" dan "<code>user.posts</code> callable sekaligus data" sudah ditolak (alasannya di pertanyaan 4).</p>
+
+<div class="q" id="q2">
+<h3>2. Nama properti untuk relasi yang sudah dimuat</h3>
+<p>Berlaku kalau A di pertanyaan 1. Padanan <code>$relations</code> Laravel, sejajar dengan <code>attributes</code> yang sudah publik.</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>Properti <code>relations</code> + <code>getRelation</code></h4>
+<pre><code>user.relations.posts       // Models&lt;Post&gt; | undefined
+user.getRelation('posts')
+user.relationLoaded('posts')</code></pre>
+<ul><li class="plus">Bertipe penuh, sejajar dengan <code>attributes</code></li><li class="plus"><code>relations.posts</code> bernilai <code>undefined</code> kalau belum dimuat, jadi bisa dicek tanpa try/catch</li><li class="minus">Menutupi kolom yang kebetulan bernama <code>relations</code> (sama seperti <code>attributes</code>, <code>original</code>, <code>changes</code>)</li></ul></div>
+<div class="opt"><h4>Hanya method, tanpa properti</h4>
+<pre><code>user.getRelation('posts')
+user.getRelations()
+user.relationLoaded('posts')</code></pre>
+<ul><li class="plus">Tidak ada kolom yang tertutup</li><li class="minus">Tidak ada properti yang bisa dibaca langsung</li></ul>
+<p class="mute">Opsi ini turunan dari daftar nama di catatan; catatan sendiri tidak membahasnya.</p></div>
+<div class="opt"><h4><code>user.posts</code> langsung data</h4>
+<pre><code>user.posts   // hanya mungkin lewat pertanyaan 1 opsi C</code></pre>
+<ul><li class="plus">Terbaca paling natural</li><li class="minus">Menuntut opsi C di pertanyaan 1 (type ditulis dua kali, nama method beda dari Laravel)</li></ul></div>
+</div>
+<p class="why"><b>Kenapa <code>relations</code>:</b> sama dengan <code>$relations</code> Laravel dan sejajar dengan <code>attributes</code> yang sudah ada. Kolom <code>pivot</code>, <code>subscription</code> (hasil <code>as('subscription')</code>), dan relasi dari <code>resolveRelationUsing</code> tetap terbaca langsung sebagai properti, karena <code>getAttribute</code> jatuh ke relasi yang dimuat kalau atributnya tidak ada.</p>
+</div>
+
+<div class="q" id="q3">
+<h3>3. <code>getRelation('posts')</code> untuk relasi yang belum dimuat</h3>
+<p>Di PHP 8 hasilnya warning lalu <code>null</code>. Di JS itu menjadi bug diam.</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>Lempar error yang jelas</h4>
+<pre><code>user.getRelation('posts')
+// Error: Relation [posts] is not loaded on
+// model [User]; use load() or with().
+
+user.relationLoaded('posts')  // false, tanpa error</code></pre>
+<ul><li class="plus">Lupa memuat relasi langsung ketahuan</li><li class="minus">Beda dari PHP, yang memberi warning lalu <code>null</code></li></ul></div>
+<div class="opt"><h4>Kembalikan <code>null</code> / <code>undefined</code></h4>
+<pre><code>user.getRelation('posts')  // undefined</code></pre>
+<ul><li class="plus">Dekat dengan hasil akhir PHP (<code>null</code>)</li><li class="minus">Relasi yang lupa dimuat terlihat sama dengan relasi kosong, bug diam</li></ul></div>
+</div>
+<p class="why"><b>Kenapa error:</b> yang ingin cek tanpa risiko sudah punya <code>relations.posts</code> (<code>undefined</code> kalau belum dimuat) dan <code>relationLoaded('posts')</code>. <code>getRelation</code> dipakai saat kamu yakin sudah dimuat, jadi gagal keras lebih berguna.</p>
+</div>
+
+<div class="q" id="q4">
+<h3>4. Lazy load async, dan relasi tidak thenable</h3>
+<p><code>getRelationValue</code> adalah method yang dipakai <code>$user->posts</code> di Laravel. Di sini namanya sama tapi mengembalikan <code>Promise</code> (<b>⚠ beda dari PHP</b>). Ini satu-satunya jalur lazy load, jadi di sinilah <code>Model.preventLazyLoading()</code> berlaku.</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4><code>getRelationValue</code> async, relasi bukan thenable</h4>
+<pre><code>const posts = await user.getRelationValue('posts')
+
+Model.preventLazyLoading()
+await user.getRelationValue('posts')
+// LazyLoadingViolationException
+
+await user.posts().getResults()  // query relasi
+await user.load('posts')         // eager di model yang ada</code></pre>
+<ul><li class="plus">Nama Laravel, satu jalur lazy load yang bisa dicegah</li><li class="plus"><code>user.posts()</code> tetap query builder, tidak ikut jalan diam-diam</li><li class="minus">Mengembalikan <code>Promise</code>, tidak seperti properti PHP</li></ul></div>
+<div class="opt"><h4>Tidak ada lazy load, hanya <code>load</code>/<code>with</code></h4>
+<pre><code>await user.load('posts')
+user.relations.posts</code></pre>
+<ul><li class="plus">Tidak ada query yang jalan tanpa disadari</li><li class="minus"><code>preventLazyLoading</code> kehilangan jalur yang dicegah</li></ul>
+<p class="mute">Opsi ini turunan; catatan tidak membahasnya sebagai pilihan tersendiri.</p></div>
+<div class="opt"><span class="tag none">Ditolak di catatan</span><h4>Relasi thenable</h4>
+<pre><code>const posts = await user.posts()  // langsung hasil</code></pre>
+<ul><li class="plus">Paling ringkas</li><li class="minus">Builder yang punya <code>then</code> ikut dieksekusi diam-diam saat di-<code>return</code> dari fungsi async</li><li class="minus">Bentrok dengan <code>protocolKeys</code> di Proxy</li></ul></div>
+</div>
+<p class="why"><b>Kenapa opsi pertama:</b> hanya satu jalur yang bisa dicegah <code>preventLazyLoading</code>, dan tidak ada builder yang tereksekusi tanpa sengaja.</p>
+</div>
+</div></section>
+
+<section class="band" id="eager"><div class="in">
+<h2>Eager loading dan type</h2>
+<p class="mute">Alurnya mengikuti <code>eagerLoadRelations</code> Laravel: 1 query induk + 1 query per relasi per tingkat, bukan 1 + N. Yang diputuskan di sini adalah nama, type, dan batas-batasnya.</p>
+
+<div class="q" id="q5">
+<h3>5. Pengganti <code>$with</code> dan <code>$withCount</code></h3>
+<p>Di Laravel keduanya properti instance berisi relasi yang selalu dimuat. Di fluent-ts setelan model adalah <code>static</code> dan semua method builder diteruskan sebagai static, jadi nama <code>with</code> dan <code>withCount</code> sudah dipakai <code>User.with(...)</code> dan <code>User.withCount(...)</code>. Catatan hanya menyebut kedua usulan di bawah, tanpa memilih.</p>
+<div class="opts">
+<div class="opt"><span class="tag none">Catatan tidak memilih</span><h4><code>eagerLoad</code> / <code>eagerLoadCount</code></h4>
+<pre><code>class User extends Model {
+  static eagerLoad = ['profile']
+  static eagerLoadCount = ['posts']
+}
+await User.with('roles').get() // tetap method</code></pre>
+<ul><li class="plus">Berangkat dari <code>$eagerLoad</code>, nama properti builder Laravel</li><li class="minus">Di Laravel itu properti builder, bukan setelan model</li></ul></div>
+<div class="opt"><span class="tag none">Catatan tidak memilih</span><h4><code>defaultWith</code> / <code>defaultWithCount</code></h4>
+<pre><code>class User extends Model {
+  static defaultWith = ['profile']
+  static defaultWithCount = ['posts']
+}</code></pre>
+<ul><li class="plus">Langsung terbaca sebagai "relasi bawaan"</li><li class="minus">Bukan nama yang ada di Laravel</li></ul></div>
+<div class="opt"><h4>Nama lain</h4><p>Kamu yang menyebut. Syaratnya tidak bentrok dengan <code>with</code>/<code>withCount</code> dan nama baru perlu persetujuan (aturan fase 4).</p></div>
+</div>
+<p class="why"><b>Saranku (bukan dari catatan):</b> <code>eagerLoad</code>/<code>eagerLoadCount</code> bila ingin tetap ada akar nama di Laravel; <code>defaultWith</code>/<code>defaultWithCount</code> bila ingin yang paling jelas dibaca. Keduanya sama-sama tidak bentrok.</p>
+</div>
+
+<div class="q" id="q7">
+<h3>7. Type "relasi sudah dimuat" setelah <code>with()</code></h3>
+<p>Agar <code>relations.posts</code> tidak opsional setelah <code>with('posts')</code> atau <code>load('posts')</code>. <code>with</code> mengembalikan <code>Builder&lt;T &amp; ...&gt;</code> baru (bukan <code>this</code>), jadi aman dari gotcha <code>this</code> polimorfik.</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>Ditunda, 5a tanpa ini</h4>
+<pre><code>const users = await User.with('posts').get()
+users[0].relations.posts
+// Models&lt;Post&gt; | undefined</code></pre>
+<ul><li class="plus">5a tidak menanggung beban type tambahan</li><li class="plus">Bisa ditambah setelah API stabil</li><li class="minus">Perlu cek <code>undefined</code> atau <code>relationLoaded</code> di pemakai</li></ul></div>
+<div class="opt"><h4>Masuk 5a</h4>
+<pre><code>const users = await User.with('posts').get()
+// Models&lt;User &amp; Loaded&lt;'posts'&gt;&gt;
+users[0].relations.posts  // Models&lt;Post&gt;</code></pre>
+<ul><li class="plus">Tidak ada cek <code>undefined</code> di pemakai</li><li class="minus">Menambah beban type checker</li><li class="minus">Dirancang sebelum API relasinya stabil</li></ul></div>
+</div>
+<p class="why"><b>Kenapa ditunda:</b> fitur ini hanya kenyamanan type. Menambahkannya nanti tidak mengubah perilaku runtime.</p>
+</div>
+
+<div class="q" id="q8">
+<h3>8. Batas kedalaman path <code>with('a.b.c')</code> yang dicek type</h3>
+<p>Path bertipe lewat template literal rekursif. Tanpa batas, <code>tsc</code> bisa kena "excessively deep". Lebih dari batas, string tetap diterima tapi tanpa cek (<code>string &amp; {}</code>), supaya tidak memblokir pemakai.</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>3 tingkat</h4>
+<pre><code>User.with('posts')                       // dicek
+User.with('posts.comments')              // dicek
+User.with('posts.comments.author')       // dicek
+User.with('posts.comments.author.profile') // diterima, tidak dicek</code></pre>
+<ul><li class="plus">Menutup hampir semua pemakaian nyata</li><li class="plus"><code>tsc</code> aman dari "excessively deep"</li><li class="minus">Di atas 3 tingkat tidak ada cek</li></ul></div>
+<div class="opt"><h4>Lebih dalam (angka lain)</h4>
+<pre><code>// batas dinaikkan, mis. 5 tingkat
+User.with('a.b.c.d.e')</code></pre>
+<ul><li class="plus">Lebih banyak path yang dicek</li><li class="minus">Risiko "excessively deep" naik, dan catatan belum mengukurnya</li></ul></div>
+<div class="opt"><h4>Tanpa cek, semua string bebas</h4>
+<pre><code>User.with('apa-saja')</code></pre>
+<ul><li class="plus">Tidak ada beban type sama sekali</li><li class="minus">Callback constraint kehilangan type relasi di ujung path, jadi <code>where('nope', 1)</code> tidak ditolak <code>tsc</code></li></ul></div>
+</div>
+<p class="mute">Catatan belum menjelaskan bagaimana path salah dalam batas ditolak sementara path lebih dalam diterima lewat <code>string &amp; {}</code>. Itu perlu dipastikan saat implementasi, dan dilaporkan kalau ternyata tidak bisa.</p>
+<p class="why"><b>Kenapa 3:</b> cukup untuk <code>posts.comments.author</code> yang umum, dan <code>with</code>, <code>has</code>, <code>whereHas</code>, <code>withCount</code>, <code>load</code>, <code>loadMissing</code> memakai type path yang sama, jadi satu batas berlaku untuk semuanya.</p>
+</div>
+
+<div class="q" id="q12">
+<h3>12. <code>whereIntegerInRaw</code> untuk eager load key integer</h3>
+<p>Eager load menjalankan <code>where in</code> dengan semua key induk. Batas jumlah binding: PostgreSQL 65535 per statement, SQLite 999 di versi lama dan 32766 sejak 3.32, MariaDB lebih longgar. Laravel memakai <code>whereIntegerInRaw</code> untuk key integer (angka ditulis langsung di SQL, tanpa binding).</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>Tambahkan ke <code>Query\Builder</code></h4>
+<pre><code>// dipakai internal untuk keyType = 'int'
+whereIntegerInRaw('user_id', [1, 2, 3])
+whereIntegerNotInRaw('id', [4, 5])</code></pre>
+<ul><li class="plus">Nama Laravel, tidak kena batas binding</li><li class="plus">Bisa dipakai pemakai juga, bukan hanya internal</li><li class="minus">Dua nama publik baru (perlu persetujuanmu)</li></ul></div>
+<div class="opt"><h4>Pakai <code>whereIn</code> dengan binding</h4>
+<pre><code>whereIn('user_id', ids)  // satu binding per key</code></pre>
+<ul><li class="plus">Tidak ada nama baru</li><li class="minus">Eager load ribuan induk bisa menabrak batas binding di PostgreSQL dan SQLite lama</li></ul></div>
+</div>
+<p class="why"><b>Kenapa ditambahkan:</b> eager load dengan banyak induk adalah pemakaian biasa, dan batas binding berbeda per dialect.</p>
+</div>
+
+<div class="q" id="q10">
+<h3>10. Automatic eager loading (beta di Laravel 12)</h3>
+<p>Di Laravel 12 fitur ini masih beta dan bergantung pada lazy loading sinkron, yang tidak ada di JS.</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>Tidak dibuat dulu</h4>
+<pre><code>// tetap eksplisit
+await User.with('posts').get()
+await users.load('posts')</code></pre>
+<ul><li class="plus">Tidak membangun di atas fitur Laravel yang masih beta</li><li class="plus">Tidak ada mekanisme tersembunyi yang bergantung pada lazy load sinkron</li><li class="minus">Kode yang memakainya dari Laravel tidak jalan</li></ul></div>
+<div class="opt"><h4>Dibuat</h4>
+<pre><code>Model.automaticallyEagerLoadRelationships()
+users.withRelationshipAutoloading()</code></pre>
+<ul><li class="plus">Padanan lengkap dengan Laravel 12</li><li class="minus">Catatan belum punya rancangan untuk JS tanpa lazy load sinkron</li><li class="minus">Statusnya beta di Laravel, bisa berubah</li></ul></div>
+</div>
+<p class="why"><b>Kenapa ditunda:</b> tanpa lazy load sinkron, fiturnya tidak punya titik kerja yang jelas di JS. Bisa dibuat nanti tanpa mengubah API lain.</p>
+</div>
+</div></section>
+
+<section class="band dark" id="poli"><div class="in">
+<h2>Polimorfik dan through</h2>
+
+<div class="q" id="q9">
+<h3>9. Morph map wajib untuk relasi polimorfik</h3>
+<p>Tanpa morph map, Laravel menyimpan nama class lengkap (<code>App\Models\Post</code>) di kolom <code>_type</code>. Di JS nama class bisa berubah karena minify dan tidak unik antar folder, dan class tidak bisa dicari dari string. <b>⚠ Beda dari PHP.</b></p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>Morph map wajib (sama dengan <code>enforceMorphMap</code> Laravel)</h4>
+<pre><code>Relation.enforceMorphMap({ post: Post, video: Video })
+
+class Comment extends Model {
+  commentable() { return this.morphTo() }
+}
+// commentable_type = 'post'</code></pre>
+<ul><li class="plus">Nilai di database stabil, tidak terpengaruh minify atau nama class</li><li class="plus"><code>Relation.getMorphedModel</code> bisa mencari class dari string</li><li class="minus">Satu langkah setup wajib sebelum relasi polimorfik dipakai</li><li class="minus">Bentuk argumen di contoh hanyalah ilustrasi, catatan belum menetapkannya</li></ul></div>
+<div class="opt"><span class="tag none">Ditolak di catatan</span><h4>Seperti Laravel: map opsional, tanpa map simpan nama class</h4>
+<pre><code>// tanpa map
+commentable_type = 'Post'   // nama class JS</code></pre>
+<ul><li class="plus">Tanpa setup</li><li class="minus">Nama class rentan minify dan tidak unik antar folder</li><li class="minus">Tidak bisa membaca balik class dari string tanpa map</li></ul></div>
+</div>
+<p class="why"><b>Kenapa wajib:</b> di Laravel, <code>enforceMorphMap</code> dan <code>requireMorphMap</code> (dengan <code>ClassMorphViolationException</code>) memang tersedia untuk tujuan ini. Di JS tidak ada cara lain yang andal untuk memetakan string ke class.</p>
+</div>
+
+<div class="q" id="q15">
+<h3>15. Bentuk lancar untuk through</h3>
+<p>Di Laravel ada <code>through('cars')-&gt;has('owner')</code> dan bentuk dinamis <code>throughCars()-&gt;hasOwner()</code> yang memakai <code>__call</code>. <b>⚠ Beda dari PHP</b> kalau bentuk kedua tidak dibuat.</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>Hanya bentuk string</h4>
+<pre><code>country.through('cars').has('owner')</code></pre>
+<ul><li class="plus">Tidak butuh mekanisme dinamis</li><li class="minus">Kode Laravel yang memakai <code>throughCars()-&gt;hasOwner()</code> harus diubah</li></ul></div>
+<div class="opt"><h4>Dua-duanya</h4>
+<pre><code>country.through('cars').has('owner')
+country.throughCars().hasOwner()</code></pre>
+<ul><li class="plus">Padanan penuh dengan Laravel</li><li class="minus">Butuh <code>__call</code> dinamis; catatan tidak membahas bagaimana type-nya</li></ul></div>
+</div>
+<p class="why"><b>Kenapa hanya string:</b> bentuk kedua butuh <code>__call</code> dinamis dan catatan mengusulkan tidak membuatnya. Bentuk string sudah mencakup semua kemampuan.</p>
+</div>
+</div></section>
+
+<section class="band" id="nama"><div class="in">
+<h2>Nama dan pesan error</h2>
+
+<div class="q" id="q11">
+<h3>11. Nama class di pesan error</h3>
+<p>Contoh pesan Laravel: <code>Call to undefined relationship [x] on model [App\Models\User].</code> dan <code>Attempted to lazy load [posts] on model [App\Models\User] but lazy loading is disabled.</code> Catatan menyebut ini perlu diputuskan, tanpa memilih.</p>
+<div class="opts">
+<div class="opt"><span class="tag none">Catatan tidak memilih</span><h4>Nama class JS saja</h4>
+<pre><code>// RelationNotFoundException
+Call to undefined relationship [x]
+on model [User].
+
+// LazyLoadingViolationException
+Attempted to lazy load [posts] on model
+[User] but lazy loading is disabled.</code></pre>
+<ul><li class="plus">JS tidak punya namespace, jadi ini nama yang benar-benar ada</li><li class="minus">Nilai fixture Laravel untuk pesan tidak bisa dipakai apa adanya di tes</li></ul></div>
+<div class="opt"><span class="tag none">Catatan tidak memilih</span><h4>Meniru Laravel</h4>
+<pre><code>Call to undefined relationship [x]
+on model [App\Models\User].</code></pre>
+<ul><li class="plus">Pesan sama persis dengan Laravel</li><li class="minus">Menampilkan namespace yang tidak ada di JS, dan perlu sumbernya dari mana (catatan belum menjelaskan)</li></ul></div>
+</div>
+<p class="why"><b>Saranku (bukan dari catatan):</b> nama class JS saja. Aturan 0007 mengizinkan beda kalau JS tidak memungkinkan, dan namespace PHP memang tidak ada di JS.</p>
+</div>
+
+<div class="q" id="q13">
+<h3>13. <code>static snakeAttributes = true</code></h3>
+<p>Menentukan nama key relasi di <code>toArray()</code>/<code>toJSON()</code>. Default Laravel <code>true</code>: relasi <code>featuredPosts</code> ditulis <code>featured_posts</code>.</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4><code>true</code> (default Laravel)</h4>
+<pre><code>(await User.with('featuredPosts').first())
+  .toJSON()
+// { id: 1, ..., featured_posts: [ ... ] }</code></pre>
+<ul><li class="plus">Sama dengan Laravel (default 0007), JSON cocok dengan backend Laravel</li><li class="plus">Bisa dimatikan per model</li><li class="minus">Key JSON beda dari nama method di kode</li></ul></div>
+<div class="opt"><h4><code>false</code> sebagai default</h4>
+<pre><code>class User extends Model {
+  static snakeAttributes = false
+}
+// { id: 1, ..., featuredPosts: [ ... ] }</code></pre>
+<ul><li class="plus">Key JSON sama dengan nama method</li><li class="minus">Beda dari default Laravel tanpa alasan teknis (JS memungkinkan keduanya)</li></ul></div>
+</div>
+<p class="why"><b>Kenapa true:</b> default selalu mengikuti Laravel kecuali JS tidak memungkinkan, dan di sini JS memungkinkan.</p>
+</div>
+
+<div class="q" id="q16">
+<h3>16. Tabel nama di bagian 5 catatan</h3>
+<p>Catatan memuat tabel lengkap semua nama usulan (definisi relasi, relasi yang dimuat, builder, objek relasi, morph map, error, type). Yang paling mungkin kamu ingin tolak atau ganti:</p>
+<div class="tw"><table class="stack">
+<thead><tr><th>Nama</th><th>Hal yang perlu diketahui</th></tr></thead>
+<tbody>
+<tr><td><code>relations</code> (properti)</td><td>Menutupi kolom bernama <code>relations</code>, sama seperti <code>attributes</code>, <code>original</code>, <code>changes</code> (pertanyaan 2)</td></tr>
+<tr><td><code>getRelationValue</code></td><td>⚠ Mengembalikan <code>Promise</code> (pertanyaan 4)</td></tr>
+<tr><td><code>static eagerLoad</code> / <code>defaultWith</code> dan pasangannya</td><td>Pengganti <code>$with</code>/<code>$withCount</code>, belum dipilih (pertanyaan 5)</td></tr>
+<tr><td><code>create</code>, <code>make</code>, <code>findOrNew</code>, <code>firstOrNew</code>, <code>firstOrCreate</code>, <code>updateOrCreate</code> di relasi</td><td>Sudah ada di <code>Eloquent\Builder</code>; di relasi di-override dengan semantik relasi (foreign key terisi otomatis), seperti Laravel</td></tr>
+<tr><td><code>getQuery</code> di relasi</td><td>Di <code>Eloquent\Builder</code> mengembalikan builder itu sendiri; di relasi mengembalikan builder model terkait, seperti Laravel</td></tr>
+<tr><td><code>hasMany</code> (di <code>Model</code>)</td><td>Mirip <code>KArray.hasMany()</code> yang ada di <code>Models</code>; tidak bentrok, tapi namanya mirip</td></tr>
+<tr><td><code>as</code>, <code>using</code> (pivot)</td><td>Kata kunci TS, tapi sah sebagai nama method</td></tr>
+<tr><td><code>pivot</code> (properti di model terkait)</td><td>Menutupi kolom <code>pivot</code> di tabel terkait (Laravel sama)</td></tr>
+<tr><td><code>RelationKeys</code>, <code>RelatedOf</code>, <code>RelationResult</code>, <code>RelationPath</code></td><td>Type baru khusus TS, bukan dari Laravel</td></tr>
+</tbody></table></div>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>Setuju semua (kecuali yang kamu sebut)</h4>
+<pre><code>// jawaban cukup:
+// "16: setuju"</code></pre>
+<ul><li class="plus">Semua nama yang sudah ada di Laravel dipakai apa adanya (default 0007)</li><li class="plus">Tidak ada yang menimpa nama JS atau <code>KArray</code>/<code>KObject</code> j-kompact 0.12.0</li><li class="minus">Nama yang kamu tolak setelah kode jadi lebih mahal diganti</li></ul></div>
+<div class="opt"><h4>Tolak atau ganti sebagian</h4>
+<pre><code>// jawaban, mis.:
+// "16: ganti relations -> ..., tolak ..."</code></pre>
+<ul><li class="plus">Diselesaikan sebelum kode ditulis</li><li class="minus">Nama pengganti perlu kamu sebut atau disetujui dulu</li></ul></div>
+</div>
+</div>
+</div></section>
+
+<section class="band dark" id="urutan"><div class="in">
+<h2>Urutan sub-langkah</h2>
+
+<div class="q" id="q14">
+<h3>14. Urutan 5a → 5f dan rilis minor per langkah</h3>
+<p>Catatan mengusulkan urutan sesuai prioritas, dengan satu rilis minor (<code>0.x</code>) per langkah.</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>Urut 5a → 5f, rilis minor per langkah</h4>
+<pre><code>5a inti          → rilis minor
+5b has / withCount → rilis minor
+5c belongsToMany → rilis minor
+5d through       → rilis minor
+5e polimorfik    → rilis minor
+5f pelengkap     → rilis minor</code></pre>
+<ul><li class="plus">Tiap langkah selesai dengan tes tiga dialect, typecheck, jurnal, dan decision</li><li class="plus">Fitur paling umum (<code>hasMany</code>, <code>belongsTo</code>, <code>with</code>) lebih dulu</li><li class="minus"><code>belongsToMany</code> baru datang di langkah ketiga</li></ul></div>
+<div class="opt"><h4>Dahulukan yang kamu sebut</h4>
+<pre><code>5a inti
+5c belongsToMany   // sebelum 5b
+5b has / withCount
+...</code></pre>
+<ul><li class="plus">Kalau many-to-many lebih mendesak untuk pemakaianmu, datang lebih awal</li><li class="minus">5b (<code>whereHas</code>, <code>withCount</code>) tertunda, dan kamu perlu menyebut urutannya</li></ul></div>
+</div>
+<p class="why"><b>Kenapa urut:</b> 5b memakai relasi dari 5a, dan <code>belongsToMany</code> membawa pivot, tulis-pivot, dan tes tiga dialect sendiri. Kalau ada yang ingin kamu dahulukan (misalnya <code>belongsToMany</code> sebelum 5b), sebut saja; pertanyaan 14 di catatan memang membukanya.</p>
+</div>
+</div></section>
+
+<footer class="band"><div class="in">
+<p>Sumber: <code>notes/rencana-fase-5-relasi.md</code> (draf 2026-12-23) di fluent-ts, plus dokumentasi Eloquent: Relationships Laravel 12.x yang dirujuk catatan itu. Semua nama di halaman ini (termasuk <code>getRelationValue</code>, <code>relations</code>, <code>eagerLoad</code>/<code>defaultWith</code>, <code>RelationKeys</code>, <code>RelationPath</code>, <code>Loaded</code>, <code>whereIntegerInRaw</code>, dan bentuk argumen <code>Relation.enforceMorphMap</code>) masih usulan dan baru berlaku setelah kamu setujui. Perilaku Laravel yang belum jelas di dokumentasi dipastikan lewat fixture di Codespace sebelum kode ditulis.</p>
+</div></footer>
+
+</body>
+</html>
