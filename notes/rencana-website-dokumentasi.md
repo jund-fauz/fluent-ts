@@ -14,7 +14,7 @@ Permintaan pengguna 2026-12-23: tata letak dirancang dari fase 0 sampai selesai,
 - **Landing page:** referensinya landing Seamlink: pita warna rata selang-seling, tanpa gradasi, opacity, atau bayangan; React hanya di demo hero.
 - **Warna (opsi A):** biru TypeScript `#3178C6` (utama), `#1E2A3A` (kedua), kuning JavaScript `#F7DF1E` (aksen, teksnya `#1E2A3A`), dan putih. Putih di `#3178C6` 4,5:1, `#1E2A3A` di kuning 10,7:1. Pratinjau opsi: https://claude.ai/artifact/52HUyjXp6yKvnX9G2PctWz
 - **Repo fluent-ts dijadikan public** (pengguna 2026-12-23). Riwayat git sudah dicek: tidak ada rahasia dan tidak ada atribusi Claude di commit. README menyebut pengembangan dengan agen AI, seperti laravel/rust.
-- **Domain:** jangan memakai subdomain unsolvd. Kandidat yang masih tersedia (dicek lewat RDAP 2026-12-23): `jundi.dev`, `jundfauz.dev`. `fauzi.dev` dan `mjf.dev` sudah dimiliki orang. Pengguna mengklaim sendiri lewat Name.com di GitHub Student Developer Pack (gratis 1 tahun).
+- **Domain: `jundfauz.dev`** (pilihan pengguna 2026-12-23), bukan subdomain unsolvd. Masih tersedia saat dicek lewat RDAP 2026-12-23. Pengguna mengklaim sendiri lewat Name.com di GitHub Student Developer Pack (gratis 1 tahun). Alamat situs fluent-ts di domain itu (subdomain atau path) belum ditentukan.
 
 ## Menunggu keputusan
 
