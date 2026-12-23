@@ -1,7 +1,7 @@
 # Rencana: website dokumentasi dan landing page
 
 - Dibuat: 2026-12-23
-- Status: konsep tata letak dan sebagian stack disetujui; hosting dan aturan kontribusi menunggu keputusan pengguna.
+- Status: stack, warna, domain, dan hosting disetujui; alamat situs dan aturan kontribusi menunggu keputusan pengguna.
 
 Permintaan pengguna 2026-12-23: tata letak dirancang dari fase 0 sampai selesai, lalu situsnya dikerjakan bertahap. Setiap fase yang selesai menambah section fiturnya. Tahap pertama: isi sampai fase 4.
 
@@ -13,12 +13,13 @@ Permintaan pengguna 2026-12-23: tata letak dirancang dari fase 0 sampai selesai,
 - **Halaman fase yang belum selesai:** tampil di menu dengan label "segera hadir".
 - **Landing page:** referensinya landing Seamlink: pita warna rata selang-seling, tanpa gradasi, opacity, atau bayangan; React hanya di demo hero.
 - **Warna (opsi A):** biru TypeScript `#3178C6` (utama), `#1E2A3A` (kedua), kuning JavaScript `#F7DF1E` (aksen, teksnya `#1E2A3A`), dan putih. Putih di `#3178C6` 4,5:1, `#1E2A3A` di kuning 10,7:1. Pratinjau opsi: https://claude.ai/artifact/52HUyjXp6yKvnX9G2PctWz
-- **Repo fluent-ts dijadikan public** (pengguna 2026-12-23). Riwayat git sudah dicek: tidak ada rahasia dan tidak ada atribusi Claude di commit. README menyebut pengembangan dengan agen AI, seperti laravel/rust.
+- **Repo fluent-ts public sejak 2026-12-23** (disetujui pengguna). Riwayat git sudah dicek: tidak ada rahasia dan tidak ada atribusi Claude di commit. README menyebut pengembangan dengan agen AI, seperti laravel/rust.
 - **Domain: `jundfauz.dev`** (pilihan pengguna 2026-12-23), bukan subdomain unsolvd. Masih tersedia saat dicek lewat RDAP 2026-12-23. Pengguna mengklaim sendiri lewat Name.com di GitHub Student Developer Pack (gratis 1 tahun). Alamat situs fluent-ts di domain itu (subdomain atau path) belum ditentukan.
+- **Hosting: GitHub Pages** (pilihan pengguna 2026-12-23), build dan deploy lewat GitHub Actions, domain custom dengan HTTPS dipaksa. Domain diverifikasi di akun GitHub supaya tidak bisa diambil repo lain.
 
 ## Menunggu keputusan
 
-- Hosting: GitHub Pages (gratis untuk repo public, build lewat Actions) atau Vercel (preview per PR, paket Hobby non-komersial).
+- Alamat situs: usulan `fluent-ts.jundfauz.dev` (subdomain, CNAME ke `jund-fauz.github.io`), belum dikonfirmasi.
 - Apakah ikut aturan laravel/rust: PR dari luar tidak diterima, perubahan dibuat agen dari issue yang disetujui.
 
 ## Tata letak
