@@ -1,7 +1,7 @@
 # Rencana: website dokumentasi dan landing page
 
 - Dibuat: 2026-12-23
-- Status: stack, warna, domain, alamat, hosting, dan aturan kontribusi disetujui. Menunggu domain diklaim pengguna.
+- Status: stack, warna, domain, alamat, hosting, dan aturan kontribusi disetujui. Domain `jundfauz.studio` sudah dimiliki pengguna.
 
 Permintaan pengguna 2026-12-23: tata letak dirancang dari fase 0 sampai selesai, lalu situsnya dikerjakan bertahap. Setiap fase yang selesai menambah section fiturnya. Tahap pertama: isi sampai fase 4.
 
@@ -14,7 +14,7 @@ Permintaan pengguna 2026-12-23: tata letak dirancang dari fase 0 sampai selesai,
 - **Landing page:** referensinya landing Seamlink: pita warna rata selang-seling, tanpa gradasi, opacity, atau bayangan; React hanya di demo hero.
 - **Warna (opsi A):** biru TypeScript `#3178C6` (utama), `#1E2A3A` (kedua), kuning JavaScript `#F7DF1E` (aksen, teksnya `#1E2A3A`), dan putih. Putih di `#3178C6` 4,5:1, `#1E2A3A` di kuning 10,7:1. Pratinjau opsi: https://claude.ai/artifact/52HUyjXp6yKvnX9G2PctWz
 - **Repo fluent-ts public sejak 2026-12-23** (disetujui pengguna). Riwayat git sudah dicek: tidak ada rahasia dan tidak ada atribusi Claude di commit. README menyebut pengembangan dengan agen AI, seperti laravel/rust.
-- **Domain: `jundfauz.dev`** (pilihan pengguna 2026-12-23), bukan subdomain unsolvd. Masih tersedia saat dicek lewat RDAP 2026-12-23. Pengguna mengklaim sendiri lewat Name.com di GitHub Student Developer Pack (gratis 1 tahun). Alamat situs: **`fluent-ts.jundfauz.dev`** (disetujui pengguna 2026-12-23), CNAME ke `jund-fauz.github.io`.
+- **Domain: `jundfauz.studio`** (keputusan pengguna 2026-12-23, menggantikan `jundfauz.dev`). Kuota domain gratis Name.com di GitHub Student Developer Pack ternyata sudah dipakai pengguna untuk `jundfauz.studio`, jadi domain itu yang dipakai. Alamat situs: **`fluent-ts.jundfauz.studio`**, CNAME ke `jund-fauz.github.io`. Alternatif yang ditimbang: `.me` gratis atau `.tech` $0.48 dari Namecheap (Student Pack), `fluent-ts.js.org`, alamat bawaan `jund-fauz.github.io/fluent-ts`, dan membeli `jundfauz.dev`. Catatan branding: kalau proyek membesar, domain khusus bisa dipindah nanti (cukup ganti `site` di Astro dan file CNAME, plus redirect). `fluent-ts.dev` masih tersedia saat dicek lewat RDAP 2026-12-23. Cek harga perpanjangan .studio di Name.com sebelum masa gratisnya habis.
 - **Hosting: GitHub Pages** (pilihan pengguna 2026-12-23), build dan deploy lewat GitHub Actions, domain custom dengan HTTPS dipaksa. Domain diverifikasi di akun GitHub supaya tidak bisa diambil repo lain.
 
 ## Keputusan lain
