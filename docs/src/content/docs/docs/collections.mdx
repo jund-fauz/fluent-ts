@@ -1,0 +1,66 @@
+---
+title: Collection (KArray dan KObject)
+description: Hasil query sebagai KArray dan KObject dari j-kompact, opsi returnPlainObject, dan FluentConfig.
+---
+import Since from '../../../components/Since.astro'
+
+<Since phase={4} lang="id" />
+
+Di tempat Laravel mengembalikan `Collection`, fluent-ts mengembalikan `KArray` dari [j-kompact](https://jsr.io/@jund-fauz/j-kompact): hasil `get`, `all`, `find([...])`, `findMany`, dan `pluck`. `KArray` adalah turunan `Array`, jadi `for...of`, spread, dan semua method array tetap bekerja. Hasil berkunci (`pluck(kolom, kunci)`) adalah `KObject`. Satu baris tetap objek biasa.
+
+```ts
+const names = await User.pluck("name")             // KArray saat runtime
+const byId = await User.pluck("name", "id")        // KObject: byId[1], byId.get("1")
+JSON.stringify(byId)                               // '{"1":"Jundi"}'
+
+for (const name of names) console.log(name)        // array biasa
+names.unique()                                     // method KArray
+```
+
+Impor `KArray` dan `KObject` dari paketnya sendiri kalau perlu mengeceknya: `import { KArray, KObject } from "@jund-fauz/j-kompact"`. Mengimpor j-kompact menambah method `asKArray`, `lazyFlat`, dan `delete` ke `Array.prototype`.
+
+:::caution[Beda dari Laravel]
+`KArray` bukan `Collection` Laravel: method yang namanya sama bisa berbeda perilaku (`where`, `sort`, `cut` yang berbasis satu). Lihat README j-kompact. `sort()` tanpa argumen mengurutkan angka secara numerik dan string dengan `localeCompare`, tidak seperti `Array.prototype.sort()`.
+:::
+
+## Array dan objek biasa: returnPlainObject
+
+Untuk mendapat array dan objek biasa, nyalakan `returnPlainObject` di koneksi, atau per query:
+
+```ts
+DB.addConnection(new BunDriver(url), "default", { returnPlainObject: true })
+
+await DB.table("users").options({ returnPlainObject: true }).get()   // array biasa
+```
+
+TypeScript tidak bisa membaca opsi runtime itu, jadi beri tahu lewat file deklarasi. `bun fluent config:types` menulisnya ke `src/fluent.d.ts` (`--path` untuk mengganti):
+
+```sh
+bun fluent config:types --plain   # semua koneksi memakai returnPlainObject
+bun fluent config:types --mixed   # hanya sebagian koneksi atau query
+```
+
+```ts
+// src/fluent.d.ts, ditulis oleh --plain
+import "fluent-ts"
+
+declare module "fluent-ts" {
+    interface FluentConfig {
+        returnPlainObject: true                    // --mixed menulis boolean
+    }
+}
+```
+
+| Deklarasi | Daftar (`CollectionResult<T>`) | Berkunci (`KeyedResult<T>`) |
+| --- | --- | --- |
+| tidak ada (default) | `KArray<T>` | `KObject<T>` |
+| `true` | `T[]` | `Record<string, T>` |
+| `boolean` | `KArray<T> \| T[]` | `KObject<T> \| Record<string, T>` |
+
+Dengan `boolean`, method array langsung bisa dipakai, tetapi method `KArray` atau `KObject` butuh penyempitan: `if (users instanceof KArray) users.unique()`.
+
+:::caution[Jaga deklarasinya tetap sama dengan opsinya]
+Dengan `returnPlainObject: true` dan tanpa deklarasi, type masih bilang `KArray` padahal nilainya array biasa, dan method `KArray` gagal saat runtime. File `.d.ts` tidak mengubah apa pun saat runtime.
+:::
+
+`config:types` menolak menimpa file yang sudah ada kecuali dengan `--force`. Lihat [CLI](/docs/cli/).

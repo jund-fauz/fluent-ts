@@ -1,0 +1,162 @@
+---
+title: Casts and accessors
+description: Every built-in Laravel cast, your own cast classes, dates with Temporal, encrypted, hashed, and accessors and mutators.
+---
+import Since from '../../../../components/Since.astro'
+
+<Since phase={3} lang="en" />
+
+Casts transform an attribute's value when it is read and written (`static casts`). Accessors and mutators transform it through methods. Every built-in Laravel cast is available, and its behaviour is compared with real Eloquent 12 (139 cases in the tests).
+
+## Casts
+
+```ts
+import { AsCollection, Model } from "fluent-ts"
+
+enum Status { Draft = "draft", Live = "live" }
+
+class Post extends Model {
+    static override casts = {
+        published_at: "datetime",       // Temporal.ZonedDateTime
+        price: "decimal:2",             // "19.50"
+        is_featured: "bool",
+        options: "array",
+        tags: AsCollection,             // KArray, perubahan di tempat ikut tersimpan
+        secret: "encrypted",            // payload Laravel, kunci dari APP_KEY
+        password: "hashed",
+        status: Status,                 // enum TypeScript
+    }
+
+    declare published_at: Temporal.ZonedDateTime | null
+    declare price: string
+    declare is_featured: boolean
+    declare options: Record<string, unknown>
+    declare status: Status
+}
+
+const post = await Post.find(1)
+post["options.theme"] = "dark"          // path JSON, lalu: await post.save()
+await Post.withCasts({ price: "float" }).get()   // cast untuk satu query
+```
+
+### Built-in casts
+
+| Cast | Value in TypeScript |
+|---|---|
+| `int`, `integer` | `number` |
+| `float`, `double`, `real` | `number` |
+| `decimal:<n>` | a `string` with `n` decimals (`"19.50"`) |
+| `string` | `string` |
+| `bool`, `boolean` | `boolean` |
+| `array`, `json`, `object`, `json:unicode` | the result of `JSON.parse`; written as JSON |
+| `collection` | `KArray` (or `KObject` for a JSON object) |
+| `date`, `immutable_date` | `Temporal.ZonedDateTime` at the start of the day |
+| `datetime`, `immutable_datetime` | `Temporal.ZonedDateTime` |
+| `datetime:<format>`, `date:<format>` | like `datetime`, and `<format>` is used when serializing |
+| `timestamp` | `number` (Unix seconds) |
+| `hashed` | stored as a hash; read as it is |
+| `encrypted`, `encrypted:array`, `encrypted:collection`, `encrypted:json`, `encrypted:object` | the decrypted value, with the inner cast |
+| TypeScript enum | the enum value |
+| cast class | see below |
+
+A `null` value stays `null` for primitive casts. The `datetime` cast accepts `Temporal`, `Date`, a timestamp or a string when written.
+
+### Dates and the time zone
+
+Dates are [Temporal](https://tc39.es/proposal-temporal/docs/) `ZonedDateTime` values, the counterpart of Carbon in Laravel, in the app time zone. The time zone comes from `APP_TIMEZONE`, or `setTimezone()`, and defaults to UTC (like Laravel's `app.timezone`). The `created_at` and `updated_at` columns read as dates too. On a runtime without `Temporal`, fluent-ts uses `temporal-polyfill` without installing it globally; use the exported `temporal` for `instanceof` checks.
+
+```ts
+import { setTimezone, formatDate, temporal } from "fluent-ts"
+
+setTimezone("Asia/Jakarta")
+post.published_at?.toString()        // "2026-12-20T10:00:00+07:00[Asia/Jakarta]"
+formatDate(post.published_at!, "d/m/Y H:i")   // token date() PHP
+```
+
+## Cast classes
+
+Your own cast follows Laravel's `CastsAttributes`: `get` transforms the value when read, `set` returns the value to store (or a plain object to set several columns).
+
+```ts
+import type { CastsAttributes, Model } from "fluent-ts"
+
+class Upper implements CastsAttributes<string, string> {
+    get(model: Model, key: string, value: unknown, attributes: Record<string, unknown>) {
+        return String(value).toUpperCase()
+    }
+
+    set(model: Model, key: string, value: string, attributes: Record<string, unknown>) {
+        return value.toLowerCase()
+    }
+}
+
+class Post extends Model {
+    static override casts = { title: Upper }
+}
+```
+
+Other accepted forms: `CastsInboundAttributes` (only `set`), `Castable` (a class with `static castUsing(args)`), `[Class, ...args]` (the arguments go to the constructor), a cast instance, and `SerializesCastableAttributes` (a `serialize` method for `toArray`). Built-in cast classes for JSON columns: `AsCollection`, `AsArrayObject`, `AsEncryptedCollection` and `AsEncryptedArrayObject`. A cast class value is cached, so changing it in place (`post.tags.push("x")`) is saved on `save()`.
+
+## Paths inside a JSON column
+
+```ts
+post["options.theme"] = "dark"                       // atau setAttribute("options.theme", "dark")
+post.fill({ "options.theme.dark": true })
+```
+
+A JSON path uses `.` where Laravel writes `->`. The column is the part before the first `.`. The path follows its column's mass assignment rules.
+
+## Encrypted and hashed
+
+The `encrypted` cast uses the same payload as Laravel's `encrypt()`, so the data can be read both ways. The key is read from `APP_KEY` (`base64:...`), with `APP_PREVIOUS_KEYS` (comma-separated) and `APP_CIPHER` (default `aes-256-cbc`). Without `APP_KEY`, using this cast throws `MissingAppKeyException`. You can set the key in code:
+
+```ts
+import { BunHasher, Encrypter, Model } from "fluent-ts"
+
+Model.encryptUsing(new Encrypter(Encrypter.generateKey()))   // atau Encrypter.fromEnv()
+Model.hashUsing(new BunHasher("argon2id"))                   // default: bcrypt, 12 putaran
+```
+
+The `hashed` cast hashes a value when written, with `Bun.password` (bcrypt, or argon through `HASH_DRIVER`, and `BCRYPT_ROUNDS`), in PHP's format (`$2y$`). A value that is already a hash with a matching configuration is stored as it is. On runtimes other than Bun, set your own hasher with `Model.hashUsing`.
+
+## Accessors and mutators
+
+Accessors and mutators are methods marked with `@attribute` that return an `Attribute`, the counterpart of `protected function title(): Attribute` in Laravel.
+
+```ts
+import { Attribute, attribute, Model } from "fluent-ts"
+
+class Post extends Model {
+    declare title: string
+    declare body: string
+    declare excerpt: string
+
+    // Untuk kolom satu kata, beri nama atributnya: method bernama sama dengan kolom
+    // akan bentrok dengan `declare title`.
+    @attribute("title") protected titleAttribute() {
+        return Attribute.make({
+            get: value => String(value).trim(),
+            set: value => String(value).trim(),
+        })
+    }
+
+    // Nama method dalam snake_case jadi nama atribut: `firstName()` untuk kolom `first_name`.
+    @attribute protected excerpt() {
+        return Attribute.get((_value, attributes) => String(attributes.body).slice(0, 100))
+    }
+}
+```
+
+`Attribute.make({ get, set })`, `Attribute.get(fn)` and `Attribute.set(fn)`. `get` receives the stored value and all raw attributes. `set` returns the value to store, or a plain object to set several columns at once. An object result is cached, and `withoutObjectCaching()` recomputes it on every read. `shouldCache()` caches scalar results too.
+
+:::caution[Differences from Laravel]
+- Accessors are marked with `@attribute` because Laravel finds them by the `Attribute` return type, which JavaScript cannot read. For a one-word column, name it (`@attribute("title") titleAttribute()`): a method called `title` clashes with `declare title: string`.
+- Dates are `Temporal.ZonedDateTime`, not Carbon.
+- An enum cast with a value outside the enum throws `RangeError` (PHP: `ValueError`).
+- JSON paths use `.`, not `->`.
+- `AsArrayObject` is a plain object, not PHP's `ArrayObject`.
+- `hashed` uses `Bun.password`, but writes `$2y$` like PHP.
+- Decorators need a `tsc` build on Node. On Bun there is no extra step.
+:::
+
+Next: [Serialization](/en/docs/serialization/).

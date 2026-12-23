@@ -1,0 +1,176 @@
+---
+title: Memulai dengan model
+description: Mendefinisikan model, mengambil, menyimpan, menghapus, timestamps, pelacakan perubahan, dan strict mode.
+---
+import Since from '../../../components/Since.astro'
+
+<Since phase={2} lang="id" />
+
+Model adalah class yang mewakili satu tabel. Hasil query-nya adalah instance model, dan setiap perubahan dilacak seperti di Eloquent.
+
+## Mendefinisikan model
+
+```ts
+import { Model } from "fluent-ts"
+
+class Post extends Model {
+    static override table = "blog_posts" // default: snake_case jamak dari nama class ("posts")
+    static override fillable = ["title", "body"]
+
+    declare id: number
+    declare title: string
+    declare body: string
+    declare views: number
+    declare created_at: Temporal.ZonedDateTime
+    declare updated_at: Temporal.ZonedDateTime
+}
+```
+
+:::danger[Kolom wajib declare]
+Tulis kolom dengan `declare`, bukan sebagai field class (`title = ""`). Field class membuat properti sendiri di setiap instance dan menutupi nilai dari database, karena atribut dibaca lewat `Proxy` yang memeriksa properti yang ada lebih dulu.
+:::
+
+`bun fluent make:model Post` membuat kerangka ini untukmu, lihat [CLI](/docs/cli/).
+
+### Pengaturan model
+
+Semua pengaturan adalah properti statis (beda dari Laravel, yang memakai properti instance):
+
+```ts
+static override table = "blog_posts"   // default: snake_case jamak
+static override connection = "mariadb" // default: koneksi default DB
+static override primaryKey = "id"      // default "id"
+static override keyType: "int" | "string" = "int"
+static override incrementing = true    // kalau true, save() membaca id yang baru dibuat
+static override perPage = 15           // dipakai paginate()
+static override timestamps = true
+static override CREATED_AT = "created_at"   // atau null
+static override UPDATED_AT = "updated_at"   // atau null
+static override dateFormat = "Y-m-d H:i:s"  // token date() PHP
+static override fillable = ["title"]
+static override guarded = ["*"]        // default
+```
+
+## Mengambil model
+
+Semua method query builder bisa dipanggil langsung pada class model dan mengembalikan model. `where` pada model memeriksa nama kolom dan type nilainya:
+
+```ts
+const posts = await Post.all()                       // Models<Post>
+const post = await Post.find(1)                    // Post | null
+const some = await Post.find([1, 2])               // Models<Post>
+await Post.findOrFail(1)                           // melempar ModelNotFoundException
+await Post.findOr(1, () => new Post())             // atau callback lain
+await Post.where("title", "like", "%bun%").latest().first()
+await Post.firstWhere("title", "Hello")
+await Post.where("views", ">", 10).sole()
+await Post.pluck("title")                          // KArray
+await Post.where("users.id", 1)                    // kolom berkualifikasi dan path JSON tidak dicek
+Post.where("nope", 1)                              // error type: kolom tidak dikenal
+
+const query = Post.query()                         // Builder<Post>
+const other = Post.on("mariadb").where("id", 1)    // koneksi lain
+```
+
+`ModelNotFoundException` membawa nama model dan id-nya: `No query results for model [Post] 99` (dengan `model` dan `ids` sebagai properti). `find([...])` dan `findOrFail([...])` mengembalikan [`Models`](/docs/models-collection/). `Post.all()`, `get()`, dan `find([...])` mengembalikan `Models`, atau array biasa kalau `returnPlainObject` menyala.
+
+## Menyimpan
+
+```ts
+const post = new Post({ title: "Hello" })          // mass assignment, seperti Laravel
+await post.save()                                  // insert, membaca id, mengisi timestamps
+
+post.title = "Hello again"
+post.isDirty("title")                              // true
+await post.save()                                  // update hanya kolom yang berubah
+post.wasChanged("title")                           // true
+
+await Post.create({ title: "New" })                // new + save
+await Post.firstOrCreate({ title: "Unique" }, { body: "..." })
+await Post.firstOrNew({ title: "Unique" })         // belum disimpan
+await Post.updateOrCreate({ title: "Unique" }, { body: "changed" })
+await Post.createOrFirst({ title: "Unique" })      // insert dulu; kalau bentrok unique, ambil yang ada
+await post.update({ body: "..." })                 // fill + save
+await post.increment("views")                      // juga decrement(kolom, jumlah, kolomLain)
+await post.touch()                                 // memperbarui updated_at
+```
+
+`save()` mengembalikan `true`. Model yang belum berubah tidak dikirim ke database. Yang juga ada: `forceFill`, `forceCreate`, `saveOrFail` (dalam transaksi), `updateOrFail`, `saveQuietly`, `updateQuietly`, dan `push` (sama dengan versi biasa sampai ada event dan relasi). `createOrFirst` memakai savepoint kalau dipanggil di dalam transaksi supaya kegagalan unique tidak membatalkan transaksinya.
+
+### Mass assignment
+
+Sama dengan Laravel: tanpa `fillable`, semua atribut ter-guard, dan `fill`/`create` melempar `MassAssignmentException` (`Add [title] to fillable property to allow mass assignment on [Post].`). Dengan `fillable`, kunci lain diabaikan diam-diam. `guarded = []` mengizinkan semuanya.
+
+```ts
+Post.unguard()                  // sampai Post.reguard()
+await Post.unguarded(async () => {
+    // tanpa pengecekan di dalam sini saja, juga untuk fungsi async
+    await Post.create({ id: 5, title: "x" })
+})
+```
+
+## Menghapus
+
+```ts
+await post.delete()                // true; null kalau modelnya belum tersimpan
+post.exists                        // false
+await Post.destroy(1, 2, 3)        // jumlah yang dihapus
+await Post.where("views", 0).delete()   // query builder: jumlah baris
+```
+
+`deleteQuietly`, `deleteOrFail` (dalam transaksi), dan `forceDelete` ada, tetapi `forceDelete` sama dengan `delete` sampai soft delete tersedia (fase 6).
+
+## Timestamps
+
+Secara default `created_at` dan `updated_at` diisi otomatis saat `save()`. Kolom itu dibaca sebagai tanggal (`Temporal.ZonedDateTime`) di zona waktu aplikasi, bukan string. Matikan atau ganti namanya lewat pengaturan model, atau lewati sementara:
+
+```ts
+await Post.withoutTimestamps(async () => {
+    await post.update({ title: "tanpa mengubah updated_at" })
+})
+post.created_at.year      // Temporal.ZonedDateTime
+```
+
+## Status model
+
+```ts
+post.exists                // sudah ada di database
+post.wasRecentlyCreated    // baru dibuat oleh save() ini
+post.isDirty()             // ada perubahan yang belum disimpan
+post.isDirty("title", "body")
+post.isClean()
+post.getDirty()            // { title: "Hello again" }
+post.getOriginal("title")  // nilai saat dimuat atau terakhir disimpan
+post.getChanges()          // perubahan pada save() terakhir
+post.getPrevious()         // nilai yang diganti oleh save() terakhir
+post.wasChanged("title")
+
+await post.refresh()       // membaca ulang atribut dari database
+const fresh = await post.fresh()   // instance baru, atau null kalau sudah terhapus
+const copy = post.replicate()      // salinan tanpa kunci dan timestamps, belum disimpan
+post.is(other)             // sama tabel, koneksi, dan kunci
+post.isNot(other)
+```
+
+## Strict mode
+
+```ts
+Model.shouldBeStrict()     // menyalakan tiga pencegahan di bawah, kalau perlu hanya saat development
+```
+
+`shouldBeStrict(value = true)` menyalakan:
+
+- `preventSilentlyDiscardingAttributes()`: `fill` melempar `MassAssignmentException` untuk kunci yang tidak ada di `fillable`, bukan mengabaikannya.
+- `preventAccessingMissingAttributes()`: membaca atribut yang tidak ada (atau tidak diambil oleh `select`) pada model yang sudah ada di database melempar `MissingAttributeException`.
+- `preventLazyLoading()`: hanya disimpan untuk fase 5; belum ada lazy loading, jadi belum berefek.
+
+:::caution[Beda dari Laravel]
+- Pengaturan model adalah properti statis, dan kolom wajib `declare`.
+- Kolom yang namanya sama dengan method model (`save`, `delete`, `update`, ...) dibaca dengan `getAttribute("save")`.
+- Semua method yang menyentuh database mengembalikan `Promise`.
+- `unguarded(fn)` dan `withoutTimestamps(fn)` hanya berlaku di dalam `fn`, juga saat async.
+- `saveQuietly`, `deleteQuietly`, `forceDelete`, dan `push` sama dengan versi biasa sampai ada event, soft delete, dan relasi.
+- Mass assignment tidak mengecek apakah kolom ada di tabel.
+:::
+
+Berikutnya: [Cast dan accessor](/docs/casts-accessors/), [Serialisasi](/docs/serialization/).

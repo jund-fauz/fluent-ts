@@ -1,0 +1,176 @@
+---
+title: Getting started with models
+description: Defining models, retrieving, saving, deleting, timestamps, change tracking and strict mode.
+---
+import Since from '../../../../components/Since.astro'
+
+<Since phase={2} lang="en" />
+
+A model is a class that represents one table. Its queries return model instances, and every change is tracked like in Eloquent.
+
+## Defining a model
+
+```ts
+import { Model } from "fluent-ts"
+
+class Post extends Model {
+    static override table = "blog_posts" // default: snake_case jamak dari nama class ("posts")
+    static override fillable = ["title", "body"]
+
+    declare id: number
+    declare title: string
+    declare body: string
+    declare views: number
+    declare created_at: Temporal.ZonedDateTime
+    declare updated_at: Temporal.ZonedDateTime
+}
+```
+
+:::danger[Columns must use declare]
+Write columns with `declare`, never as class fields (`title = ""`). A class field creates its own property on every instance and hides the value from the database, because attributes are read through a `Proxy` that checks existing properties first.
+:::
+
+`bun fluent make:model Post` writes this skeleton for you, see [CLI](/en/docs/cli/).
+
+### Model settings
+
+All settings are static properties (different from Laravel, which uses instance properties):
+
+```ts
+static override table = "blog_posts"   // default: snake_case jamak
+static override connection = "mariadb" // default: koneksi default DB
+static override primaryKey = "id"      // default "id"
+static override keyType: "int" | "string" = "int"
+static override incrementing = true    // kalau true, save() membaca id yang baru dibuat
+static override perPage = 15           // dipakai paginate()
+static override timestamps = true
+static override CREATED_AT = "created_at"   // atau null
+static override UPDATED_AT = "updated_at"   // atau null
+static override dateFormat = "Y-m-d H:i:s"  // token date() PHP
+static override fillable = ["title"]
+static override guarded = ["*"]        // default
+```
+
+## Retrieving models
+
+Every query builder method can be called on the model class and returns models. `where` on a model checks the column name and the value type:
+
+```ts
+const posts = await Post.all()                       // Models<Post>
+const post = await Post.find(1)                    // Post | null
+const some = await Post.find([1, 2])               // Models<Post>
+await Post.findOrFail(1)                           // melempar ModelNotFoundException
+await Post.findOr(1, () => new Post())             // atau callback lain
+await Post.where("title", "like", "%bun%").latest().first()
+await Post.firstWhere("title", "Hello")
+await Post.where("views", ">", 10).sole()
+await Post.pluck("title")                          // KArray
+await Post.where("users.id", 1)                    // kolom berkualifikasi dan path JSON tidak dicek
+Post.where("nope", 1)                              // error type: kolom tidak dikenal
+
+const query = Post.query()                         // Builder<Post>
+const other = Post.on("mariadb").where("id", 1)    // koneksi lain
+```
+
+`ModelNotFoundException` carries the model name and the ids: `No query results for model [Post] 99` (with `model` and `ids` as properties). `find([...])` and `findOrFail([...])` return [`Models`](/en/docs/models-collection/). `Post.all()`, `get()` and `find([...])` return `Models`, or a plain array when `returnPlainObject` is on.
+
+## Saving
+
+```ts
+const post = new Post({ title: "Hello" })          // mass assignment, seperti Laravel
+await post.save()                                  // insert, membaca id, mengisi timestamps
+
+post.title = "Hello again"
+post.isDirty("title")                              // true
+await post.save()                                  // update hanya kolom yang berubah
+post.wasChanged("title")                           // true
+
+await Post.create({ title: "New" })                // new + save
+await Post.firstOrCreate({ title: "Unique" }, { body: "..." })
+await Post.firstOrNew({ title: "Unique" })         // belum disimpan
+await Post.updateOrCreate({ title: "Unique" }, { body: "changed" })
+await Post.createOrFirst({ title: "Unique" })      // insert dulu; kalau bentrok unique, ambil yang ada
+await post.update({ body: "..." })                 // fill + save
+await post.increment("views")                      // juga decrement(kolom, jumlah, kolomLain)
+await post.touch()                                 // memperbarui updated_at
+```
+
+`save()` returns `true`. A model with no changes is not sent to the database. Also available: `forceFill`, `forceCreate`, `saveOrFail` (in a transaction), `updateOrFail`, `saveQuietly`, `updateQuietly` and `push` (the same as the normal versions until there are events and relationships). `createOrFirst` uses a savepoint when called inside a transaction, so a unique failure does not abort the transaction.
+
+### Mass assignment
+
+The same as Laravel: without `fillable`, every attribute is guarded, and `fill`/`create` throw `MassAssignmentException` (`Add [title] to fillable property to allow mass assignment on [Post].`). With `fillable`, other keys are silently ignored. `guarded = []` allows everything.
+
+```ts
+Post.unguard()                  // sampai Post.reguard()
+await Post.unguarded(async () => {
+    // tanpa pengecekan di dalam sini saja, juga untuk fungsi async
+    await Post.create({ id: 5, title: "x" })
+})
+```
+
+## Deleting
+
+```ts
+await post.delete()                // true; null kalau modelnya belum tersimpan
+post.exists                        // false
+await Post.destroy(1, 2, 3)        // jumlah yang dihapus
+await Post.where("views", 0).delete()   // query builder: jumlah baris
+```
+
+`deleteQuietly`, `deleteOrFail` (in a transaction) and `forceDelete` exist, but `forceDelete` is the same as `delete` until soft deletes are available (phase 6).
+
+## Timestamps
+
+By default `created_at` and `updated_at` are filled automatically on `save()`. Those columns read as dates (`Temporal.ZonedDateTime`) in the app time zone, not strings. Turn them off or rename them through the model settings, or skip them for a while:
+
+```ts
+await Post.withoutTimestamps(async () => {
+    await post.update({ title: "tanpa mengubah updated_at" })
+})
+post.created_at.year      // Temporal.ZonedDateTime
+```
+
+## Model state
+
+```ts
+post.exists                // sudah ada di database
+post.wasRecentlyCreated    // baru dibuat oleh save() ini
+post.isDirty()             // ada perubahan yang belum disimpan
+post.isDirty("title", "body")
+post.isClean()
+post.getDirty()            // { title: "Hello again" }
+post.getOriginal("title")  // nilai saat dimuat atau terakhir disimpan
+post.getChanges()          // perubahan pada save() terakhir
+post.getPrevious()         // nilai yang diganti oleh save() terakhir
+post.wasChanged("title")
+
+await post.refresh()       // membaca ulang atribut dari database
+const fresh = await post.fresh()   // instance baru, atau null kalau sudah terhapus
+const copy = post.replicate()      // salinan tanpa kunci dan timestamps, belum disimpan
+post.is(other)             // sama tabel, koneksi, dan kunci
+post.isNot(other)
+```
+
+## Strict mode
+
+```ts
+Model.shouldBeStrict()     // menyalakan tiga pencegahan di bawah, kalau perlu hanya saat development
+```
+
+`shouldBeStrict(value = true)` turns on:
+
+- `preventSilentlyDiscardingAttributes()`: `fill` throws `MassAssignmentException` for keys that are not in `fillable`, instead of ignoring them.
+- `preventAccessingMissingAttributes()`: reading an attribute that does not exist (or was not fetched by `select`) on a model that exists in the database throws `MissingAttributeException`.
+- `preventLazyLoading()`: only stored for phase 5; there is no lazy loading yet, so it has no effect.
+
+:::caution[Differences from Laravel]
+- Model settings are static properties, and columns must be `declare`d.
+- A column named like a model method (`save`, `delete`, `update`, ...) is read with `getAttribute("save")`.
+- Every method that touches the database returns a `Promise`.
+- `unguarded(fn)` and `withoutTimestamps(fn)` only apply inside `fn`, also when async.
+- `saveQuietly`, `deleteQuietly`, `forceDelete` and `push` are the same as their normal versions until there are events, soft deletes and relationships.
+- Mass assignment does not check whether a column exists in the table.
+:::
+
+Next: [Casts and accessors](/en/docs/casts-accessors/), [Serialization](/en/docs/serialization/).
