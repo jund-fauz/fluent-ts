@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fallback clear driver Sheets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111a26);--ink:light-dark(#1e2a3a,#e8eef6);--mute:light-dark(#4a5a6e,#a9b6c6);--line:light-dark(#d9e1ea,#2a3a50);--card:light-dark(#f4f7fb,#18243a);--blue:#3178c6;--navy:#1e2a3a;--yel:#f7df1e;--code:light-dark(#eef2f7,#0d1520)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.in{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;margin:0 0 .5em}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.6em}
+p{max-width:70ch}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+code{background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;margin:10px 0;line-height:1.5}
+pre code{background:none;padding:0}
+header.band{background:var(--blue);color:#fff}
+header p{color:#fff;font-size:18px}
+header code{background:rgba(255,255,255,.18);color:#fff}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;margin-top:24px}
+.sum a{display:block;background:#fff;color:var(--navy);text-decoration:none;padding:14px 16px;border-radius:10px}
+.sum a b{display:block;font-family:Outfit,sans-serif;font-size:18px}
+.sum a span{display:block;font-size:15px;margin-top:4px}
+.sum a i{font-style:normal;background:var(--yel);color:var(--navy);padding:0 6px;border-radius:4px;font-weight:600}
+nav.scroll{display:flex;gap:6px;white-space:nowrap;padding:10px max(5vw,16px);background:var(--navy);position:sticky;top:0;z-index:2}
+nav a{color:#fff;text-decoration:none;padding:8px 12px;border-radius:6px;font-size:15px}
+nav a:hover,nav a:focus-visible{background:var(--blue);outline:none}
+section.dark{background:var(--navy);color:#e8eef6}
+section.dark code,section.dark pre{background:#0d1520;color:#e8eef6}
+section.dark .opt{background:#24344a;border-color:#33465f}
+section.dark .mute{color:#a9b6c6}
+.mute{color:var(--mute)}
+.q{border-top:1px solid var(--line);padding-top:28px;margin-top:36px}
+section.dark .q{border-color:#33465f}
+.q:first-of-type{border:0;margin-top:12px;padding-top:0}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:14px}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.opt h4{font-family:Outfit,sans-serif;font-size:18px;margin:0 0 6px}
+.opt ul{margin:6px 0 0;padding-left:20px}
+.opt li{margin:3px 0}
+.rec{border:3px solid var(--yel)}
+.tag{display:inline-block;background:var(--yel);color:var(--navy);font-size:13px;font-weight:600;padding:1px 8px;border-radius:4px;margin-bottom:8px}
+.plus::marker{content:"+  "}.minus::marker{content:"−  "}
+.why{background:var(--yel);color:var(--navy);border-radius:10px;padding:14px 16px;margin-top:14px;max-width:none}
+.why code{background:rgba(30,42,58,.1);color:var(--navy)}
+table{border-collapse:collapse;width:100%;margin-top:10px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tw{overflow-x:auto}
+footer.band{background:var(--blue);color:#fff}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+/* tambahan khusus halaman ini, memakai palet yang sama */
+.b{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:4px;white-space:nowrap}
+.b.rm{background:var(--line);color:var(--ink)}
+.b.fx{background:var(--blue);color:#fff}
+.b.cl{background:var(--yel);color:var(--navy)}
+.b.rj{background:var(--navy);color:#fff;outline:1px solid #fff}
+.warn{display:inline-block;font-size:13px;font-weight:600;padding:0 7px;border-radius:4px;border:2px solid currentColor;white-space:nowrap}
+.note{border-left:4px solid var(--blue);background:var(--card);padding:10px 14px;border-radius:0 8px 8px 0;max-width:none;margin:14px 0}
+section.dark .note{background:#24344a}
+.flow{display:grid;gap:10px;margin-top:18px;max-width:880px}
+.fs{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.fs b{font-family:Outfit,sans-serif}
+.arrow{text-align:center;color:var(--mute);line-height:1;font-size:20px}
+.br{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
+.out{border-radius:10px;padding:14px 16px;border:2px solid var(--line)}
+.out.fx{border-color:var(--blue)}.out.cl{border-color:var(--yel)}
+.out h4{margin:0 0 4px;font-family:Outfit,sans-serif;font-size:18px}
+.out p{margin:4px 0 0}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:14px}
+.three .opt h4{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+td.n{white-space:nowrap}
+.cnt{font-family:Outfit,sans-serif;font-size:22px;font-weight:700}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band"><div class="in">
+<h1>Fallback <code>'clear'</code> di driver Sheets</h1>
+<p>Saat <code>delete()</code> menghapus baris di tab Google Sheets, hasilnya salah satu dari tiga: <b>hapus biasa</b>, <b>hapus lalu benerin formula</b>, atau <b>kosongkan baris</b> (<code>'clear'</code>). Halaman ini menjelaskan apa yang menentukan masing-masing, pola rumus mana yang jatuh ke mana, dan tujuh hal yang masih perlu keputusanmu. Kotak kuning adalah rekomendasiku.</p>
+<p><b>Penting:</b> belum ada satu pun perilaku Sheets di sini yang diuji di spreadsheet asli. Semua hasil di tabel adalah <i>perilaku yang diharapkan</i> dari riset, bukan fakta. Yang sudah pasti hanya aturan yang kamu setujui.</p>
+<div class="sum">
+<a href="#alur"><b><span class="b rm">remove</span> hapus biasa</b><span>Tidak ada formula di luar baris itu yang menunjuk sel di dalamnya. Satu <code>deleteDimension</code>.</span></a>
+<a href="#alur"><b><span class="b fx">fix</span> hapus dan benerin</b><span>Semua perujuk ada di baris sesudahnya, tab yang sama, pola salin-ke-bawah. Rumus baris yang dihapus ditulis ulang di posisinya, satu <code>batchUpdate</code> atomik.</span></a>
+<a href="#alur"><b><span class="b cl">clear</span> kosongkan baris</b><span>Selain dua di atas, atau kalau ragu. Kolom input dikosongkan, kolom rumus dibiarkan, baris tetap ada.</span></a>
+<a href="#terbuka"><b>7 pertanyaan terbuka</b><span>Paling mendesak: <i>hapus beberapa baris sekaligus</i> (nomor 1).</span></a>
+</div>
+</div></header>
+
+<nav class="scroll" aria-label="Bagian"><a href="#alur">Alur keputusan</a><a href="#pola">Tabel pola</a><a href="#terbuka">Pertanyaan terbuka</a><a href="#uji">Rencana uji</a></nav>
+
+<section class="band" id="alur"><div class="in">
+<h2>Tiga hasil, dan apa yang menentukannya</h2>
+<p>Sebelum menghapus baris <b>R</b>, driver membaca formula tab itu (<code>valueRenderOption=FORMULA</code>) dalam <code>values:batchGet</code> yang sama dengan cek bentrok. Formula tab lain diambil dari cache global, jadi tidak ada request tambahan.</p>
+
+<h3>Sudah diputuskan (disetujui 2026-12-23)</h3>
+<ul>
+<li>Hapus-dan-benerin <b>hanya</b> kalau semua formula yang menunjuk sel di baris R berada di baris <b>R+1</b> pada tab yang sama, dan formula baris R+1 punya pola R1C1 yang sama dengan baris-baris di bawahnya. Tidak harus sama dengan baris R (perluasan untuk baris data pertama).</li>
+<li>Perbaikannya menulis rumus asli baris R ke posisinya dalam <code>batchUpdate</code> yang sama dengan penghapusan, jadi atomik.</li>
+<li>Selain itu: <code>'clear'</code>. <code>'clear'</code> mengosongkan kolom input dan membiarkan kolom rumus.</li>
+<li><code>delete()</code> melaporkan cara yang dipakai.</li>
+<li>Wajib lolos uji di spreadsheet asli dengan pola rumus keuangan sebelum dianggap jadi.</li>
+</ul>
+
+<h3>Alur</h3>
+<div class="flow">
+<div class="fs"><b>1. Baca formula</b><br>Tab ini dari <code>batchGet</code> yang sama, tab lain dari cache global. Header (baris 1) tidak boleh dihapus: ditolak dengan error.</div>
+<div class="arrow" aria-hidden="true">↓</div>
+<div class="fs"><b>2. Adakah formula <u>di luar baris R</u> yang menunjuk sel di baris R?</b><br><span class="mute">Acuan sel tunggal, range yang satu baris, nama range, <code>INDIRECT</code>/<code>OFFSET</code> yang tidak bisa dipastikan.</span></div>
+<div class="br">
+<div class="out"><h4><span class="b rm">remove</span> Tidak ada</h4><p>Hapus biasa. Range yang melewati R menyusut sendiri oleh Sheets (<code>SUM(C5:C10)</code> jadi <code>C5:C9</code>), dan formula per-baris di R ikut hilang tanpa efek ke baris lain.</p></div>
+<div>
+<div class="fs"><b>3. Semua perujuk di R+1, tab yang sama, dan R1C1 R+1 sama dengan baris-baris di bawahnya?</b></div>
+<div class="arrow" aria-hidden="true">↓</div>
+<div class="br">
+<div class="out fx"><h4><span class="b fx">fix</span> Ya</h4><p>Hapus R, tulis rumus asli R ke posisi R (yang kini diisi bekas R+1), satu <code>batchUpdate</code>.</p></div>
+<div class="out cl"><h4><span class="b cl">clear</span> Tidak, atau ragu</h4><p>Perujuk di tab lain, di R+2 atau lebih, polanya menyimpang, atau tidak bisa dibuktikan aman.</p></div>
+</div></div>
+</div>
+</div>
+<p class="note"><b>Prinsip:</b> kalau tidak bisa dibuktikan aman, jatuh ke <code>'clear'</code>. <code>'clear'</code> selalu benar secara acuan (tidak menggeser apa pun), harganya hanya satu baris kosong di tengah data. Kesalahan di arah sebaliknya merusak formula pengguna diam-diam.</p>
+
+<h3>Tiga hasil dibanding</h3>
+<div class="three">
+<div class="opt"><h4><span class="b rm">remove</span> Hapus biasa</h4><ul>
+<li class="plus">Satu request, tidak ada baris kosong</li>
+<li class="plus">Pola paling umum (formula per-baris, SUM range, SUMIFS lintas tab)</li>
+<li class="minus">Aman hanya kalau tidak ada acuan sel tunggal yang putus</li></ul></div>
+<div class="opt"><h4><span class="b fx">fix</span> Hapus dan benerin</h4><ul>
+<li class="plus">Tidak ada baris kosong untuk running balance</li>
+<li class="plus">Tetap atomik: hapus dan tulis ulang dalam satu <code>batchUpdate</code></li>
+<li class="minus">Butuh pengurai acuan yang benar; salah urai = formula rusak diam-diam</li></ul></div>
+<div class="opt"><h4><span class="b cl">clear</span> Kosongkan baris</h4><ul>
+<li class="plus">Selalu aman untuk acuan, termasuk yang tidak terdeteksi</li>
+<li class="plus">Nomor baris lain tidak bergeser</li>
+<li class="minus">Baris kosong tertinggal; ada jebakan di array (lihat nomor 2)</li></ul></div>
+</div>
+</div></section>
+
+<section class="band" id="pola" style="background:var(--card)"><div class="in">
+<h2>Tabel pola: hasil yang diharapkan</h2>
+<p>Dari riset <code>rencana-uji.md</code> (18 pola, 2 template resmi dibaca deskripsinya saja, 7 sumber tutorial/komunitas; isi rumus template tidak bisa dibuka karena aturan riset melarang unduh). Pola P14 sampai P17 adalah pengetahuan umum, bukan hasil survei. Contoh formula adalah penyederhanaan.</p>
+<p class="note"><b>Cara baca:</b> kolom <i>Hasil</i> adalah keluaran aturan di atas. <span class="warn">TIDAK AMAN</span> berarti aturan sekarang menghasilkan akibat yang salah dan butuh guard. <span class="warn">TAK TERDETEKSI</span> berarti pemindai formula tidak bisa melihat acuannya sama sekali. Semua masih <b>ekspektasi, belum teruji</b>.</p>
+<div class="tw"><table class="stack">
+<thead><tr><th>Pola</th><th>Contoh</th><th>Hapus</th><th>Hasil</th><th>Kenapa</th></tr></thead>
+<tbody>
+<tr><td><b>Running balance</b> (P1)</td><td><code>G3: =G2+E3-F3</code></td><td>baris tengah</td><td><span class="b fx">fix</span></td><td>Satu-satunya perujuk G(R) ada di R+1 dan R1C1-nya seragam. Rumus R ditulis ke posisi R.</td></tr>
+<tr><td>Running balance, baris terakhir</td><td><code>G31</code> paling bawah</td><td>baris terakhir</td><td><span class="b rm">remove</span></td><td>Tidak ada R+1 yang merujuk. Kecuali ada perujuk lintas tab (lihat <i>sel tunggal lintas tab</i>).</td></tr>
+<tr><td><b>Baris pertama beda</b> / saldo awal (P2)</td><td><code>F2: =Pengaturan!$B$2+D2-E2</code><br><code>F3: =F2+D3-E3</code></td><td>baris seed</td><td><span class="b fx">fix</span> <span class="mute">(setelah perluasan)</span></td><td>Aturan ketat memaksa <code>clear</code> karena R1C1 R+1 ≠ R, padahal ini posisi hapus yang paling sering kena. Sudah disetujui: cukup R+1 sama pola dengan baris di bawahnya; rumus seed ditulis ulang.</td></tr>
+<tr><td>Saldo awal kondisional (P3)</td><td><code>=IF(ROW()=2,C2,F1-D2+E2)</code></td><td>baris 2 atau tengah</td><td><span class="b fx">fix</span></td><td>R1C1 sama di semua baris, tidak ada baris seed yang beda.</td></tr>
+<tr><td>Trik header</td><td><code>=N(G1)+E2-F2</code></td><td>baris pertama</td><td><span class="b fx">fix</span></td><td>R+1 merujuk G2, pola seragam.</td></tr>
+<tr><td>SUM mengembang (P4)</td><td><code>=SUM($D$2:D5)</code></td><td>baris tengah</td><td><span class="b rm">remove</span></td><td>Range, bukan sel tunggal: menyusut sendiri.</td></tr>
+<tr><td><b>SUM range biasa</b> (P6)</td><td><code>=SUM(C5:C10)</code></td><td>baris 10</td><td><span class="b rm">remove</span></td><td>Menjadi <code>C5:C9</code> <i>(P-A)</i>.</td></tr>
+<tr><td><b>Range satu baris</b></td><td><code>=SUM(Kas!F20:F20)</code></td><td>baris 20</td><td><span class="b cl">clear</span></td><td>Seluruh range terhapus, jadi <code>#REF!</code> <i>(P-A)</i>. Diperlakukan seperti sel tunggal.</td></tr>
+<tr><td><b>Range dua baris</b>, hapus keduanya</td><td><code>=SUM(Kas!F10:F11)</code></td><td>baris 10 dan 11 sekaligus</td><td><span class="warn">TIDAK AMAN</span> <span class="b cl">clear</span>?</td><td>Aturan "range multi-baris diabaikan" menghasilkan <code>fix</code> dan <code>#REF!</code>. Ini pertanyaan nomor 1.</td></tr>
+<tr><td><b>SUMIFS/COUNTIF lintas tab</b> (P6, P7)</td><td><code>=SUMIFS(Kas!$E$2:$E,Kas!$D$2:$D,A2)</code></td><td>baris tengah/ujung</td><td><span class="b rm">remove</span></td><td>Range terbuka atau tertutup menyusut sendiri.</td></tr>
+<tr><td><b>Sel tunggal lintas tab</b> (P7, P15)</td><td><code>Rekap!F2: =Kas!G31</code></td><td>baris 31 (atau 16)</td><td><span class="b cl">clear</span></td><td>Perujuk di tab lain, bukan R+1. Baris terakhir pun sering dirujuk sebagai "saldo akhir".</td></tr>
+<tr><td><b>Sel pengaturan absolut</b> (P8)</td><td><code>=Pengaturan!$B$3</code></td><td>baris pengaturan itu</td><td><span class="b cl">clear</span></td><td>Perujuk lintas tab. Hapus baris pengaturan lain: <span class="b rm">remove</span>.</td></tr>
+<tr><td>Formula per-baris murni (P9)</td><td><code>=D2+E2</code>, <code>=B2+30</code></td><td>baris mana pun</td><td><span class="b rm">remove</span></td><td>Tidak merujuk baris lain.</td></tr>
+<tr><td>Amortisasi dengan <code>ROW()=2</code> (P10)</td><td><code>=IF(ROW()=2,Pengaturan!$B$5,F1)-E2</code></td><td>baris mana pun</td><td><span class="b fx">fix</span></td><td>Acuan benar. Peringatan terpisah: lihat <code>ROW()-1</code> di bawah.</td></tr>
+<tr><td><b>VLOOKUP / INDEX-MATCH ke tab lookup</b> (P11)</td><td><code>=VLOOKUP(D2,Akun!$A$2:$B$13,2,FALSE)</code></td><td>baris di tab Akun</td><td><span class="b rm">remove</span></td><td>Range menyusut. Efek samping: transaksi dengan kode itu jadi <code>?</code> atau <code>#N/A</code>. Itu soal integritas relasi (ORM), bukan soal formula; cukup diperingatkan.</td></tr>
+<tr><td><b>Named range</b> (P12)</td><td><code>TarifPPN</code> = <code>Pengaturan!B3</code></td><td>baris 3 di Pengaturan</td><td><span class="b cl">clear</span> <span class="warn">TAK TERDETEKSI</span> kalau cuma pindai teks</td><td>Pemindai teks formula tidak melihat nama. Hanya benar kalau <code>namedRanges</code> dibaca dari metadata (nomor 4).</td></tr>
+<tr><td><b>ARRAYFORMULA, jangkar di baris R</b> (P5)</td><td><code>C2: =ARRAYFORMULA(SCAN(0,B2:B,LAMBDA(a,x,a+N(x))))</code></td><td>baris jangkar</td><td><span class="warn">TIDAK AMAN</span></td><td>Menghapus <i>atau</i> mengosongkan baris jangkar menghilangkan rumus seluruh kolom. Harus diblok (nomor 2).</td></tr>
+<tr><td>ARRAYFORMULA, R di tengah tumpahan</td><td>sel C6 adalah tumpahan</td><td>baris tengah</td><td><span class="b rm">remove</span>; <span class="warn">TIDAK AMAN</span> kalau <span class="b cl">clear</span></td><td><code>remove</code> benar. Tapi <code>clear</code> yang menulis <code>""</code> ke sel tumpahan diduga memicu <code>#REF!</code> di jangkar <i>(P-C)</i>.</td></tr>
+<tr><td>ARRAYFORMULA di header</td><td><code>D1: ={"bulan";ARRAYFORMULA(...)}</code></td><td>baris tengah</td><td><span class="b rm">remove</span></td><td>Benar. Catatan: nama kolom ORM harus dibaca dari nilai terformat, bukan teks rumus.</td></tr>
+<tr><td><b>Kolom <code>ROW()-1</code></b> (P16)</td><td><code>A2: =ROW()-1</code></td><td>baris mana pun</td><td><span class="warn">TIDAK AMAN</span> (identitas)</td><td>Tidak ada <code>#REF!</code>, tapi ID semua baris di bawah R turun satu. Kalau kolom ini jadi primary key, hapus baris mengubah PK baris lain (nomor 5).</td></tr>
+<tr><td>Rata-rata bergerak / pertumbuhan sel tunggal (P17)</td><td><code>=(B2+B3+B4)/3</code>, <code>=B3/B2-1</code></td><td>baris tengah</td><td><span class="b cl">clear</span></td><td>Perujuk bukan hanya R+1 (juga R+2). Tidak ada perbaikan otomatis yang masuk akal.</td></tr>
+<tr><td><b>INDIRECT / OFFSET</b> (P14)</td><td><code>=INDIRECT("Kas!G"&amp;COUNTA(Kas!A:A))</code></td><td>baris mana pun</td><td><span class="b cl">clear</span> <span class="warn">TAK TERDETEKSI</span> bila argumen berupa sel</td><td><code>INDIRECT("B"&amp;ROW()-1)</code> tetap benar sendiri, tapi <code>INDIRECT(Pengaturan!B8)</code> tidak bisa dipastikan targetnya secara statis (nomor 3).</td></tr>
+<tr><td><b>IMPORTRANGE</b> dari file lain</td><td><code>=IMPORTRANGE("url","Kas!G2:G")</code> di file B</td><td>baris di file A</td><td><span class="warn">TAK TERDETEKSI</span></td><td>Acuan antar-file berupa teks dan tidak ikut disesuaikan. Tidak mungkin dijaga dari satu spreadsheet. Dicatat sebagai batas dukungan (nomor 6).</td></tr>
+<tr><td>R+1 menyimpang</td><td><code>=N(G19)+E20-F20-1000</code></td><td>baris 19</td><td><span class="b cl">clear</span></td><td>Koreksi manual: R1C1 R+1 berbeda dari baris di bawahnya.</td></tr>
+<tr><td>R+1 berupa angka statis</td><td><code>G26: 6500000</code></td><td>baris 25</td><td><span class="b rm">remove</span> untuk kolom itu</td><td>Tidak merujuk apa pun. Kolom lain di R+1 dinilai sendiri.</td></tr>
+<tr><td>R+1 punya dua kolom perujuk, satu menyimpang</td><td><code>G29</code> normal, <code>K29: =E29-E28+1</code></td><td>baris 28</td><td><span class="b cl">clear</span> semua</td><td>Semua-atau-tidak: konservatif.</td></tr>
+<tr><td>Hapus 2 baris bersebelahan</td><td>baris 12 dan 13</td><td>blok</td><td><span class="b fx">fix</span></td><td>Pakai rumus baris <i>pertama</i> blok. Perujuk di dalam blok (13 merujuk 12) ikut terhapus, jangan dihitung.</td></tr>
+<tr><td>Hapus 2 baris tidak bersebelahan</td><td>baris 6 dan 8</td><td>dua blok</td><td><span class="b fx">fix</span> per blok</td><td>Rawan salah indeks: proses dari bawah ke atas, posisi tulis dihitung setelah pergeseran.</td></tr>
+<tr><td>Tabel Sheets (objek "Table"), pivot, filter, grafik</td><td><code>Tabel1[Kolom]</code></td><td>baris mana pun</td><td>belum diketahui</td><td>Tidak diuji. Dicantumkan sebagai batas dukungan sampai ada data nyata.</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band dark" id="terbuka"><div class="in">
+<h2>Yang masih terbuka</h2>
+<p class="mute">Tujuh pertanyaan. Nomor 1 dicatat di rencana driver sebagai "belum diputuskan". Sisanya ditemukan dari riset (nomor 7 dari pembacaanku atas aturan cache yang sudah disetujui, bukan dari file riset). Jawab cukup dengan nomornya, misalnya "1: a, 2: b".</p>
+
+<div class="q" id="q1">
+<h3>1. Hapus beberapa baris sekaligus: range yang seluruhnya ada di blok terhapus</h3>
+<p>Kalau yang dihapus baris 10 dan 11, <code>=SUM(Kas!F10:F11)</code> kehilangan kedua ujungnya dan menjadi <code>#REF!</code> <i>(ekspektasi, P-A)</i>. Aturan kerja sekarang menghitung range satu baris tapi mengabaikan range multi-baris, jadi untuk kasus ini hasilnya <span class="b fx">fix</span> dan <code>#REF!</code> muncul di tab lain. Yang perlu dikecualikan hanya range yang <i>seluruhnya</i> di blok terhapus; range yang cuma sebagian tertimpa menyusut dengan benar.</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>a. Jatuh ke <code>'clear'</code> kalau ada range seperti itu</h4>
+<ul><li class="plus">Konsisten dengan prinsip "ragu = clear"</li><li class="plus">Tidak perlu menulis ulang formula orang lain</li><li class="plus">Dicakup kasus uji 6</li><li class="minus">Hapus beberapa baris di tab yang punya rekap sempit jadi tidak benar-benar menghapus</li></ul></div>
+<div class="opt"><h4>b. Biarkan (range multi-baris diabaikan)</h4>
+<ul><li class="plus">Aturan paling sederhana</li><li class="minus">Menghasilkan <code>#REF!</code> diam-diam di tab lain. Bertentangan dengan tujuan aturan ini</li></ul></div>
+<div class="opt"><h4>c. Perbaiki range itu juga</h4>
+<ul><li class="plus">Tidak ada baris kosong</li><li class="minus">Tidak ada rumus "benar" yang jelas: range kosong, sel tunggal, atau 0? Perlu keputusan produk per fungsi</li><li class="minus">Menulis ke tab lain: melanggar "hanya menyentuh tab yang dihapus"</li></ul></div>
+<div class="opt"><h4>d. Tolak hapus beberapa baris di tab berformula</h4>
+<ul><li class="plus">Tidak ada kejutan</li><li class="minus">Mematikan fitur untuk kasus yang sebenarnya aman; hapus satu per satu juga tidak menolong (range <code>F10:F11</code> tetap jadi <code>F10:F10</code> lalu <code>#REF!</code>)</li></ul></div>
+</div>
+<p class="why"><b>Kenapa a:</b> biayanya paling kecil dan hasilnya selalu benar. Kalau nanti data nyata menunjukkan kasus ini sering, bisa dilonggarkan tanpa mengubah API karena <code>delete()</code> sudah melaporkan cara yang dipakai.</p>
+</div>
+
+<div class="q" id="q2">
+<h3>2. ARRAYFORMULA: jangkar dan sel tumpahan</h3>
+<p>Satu rumus di sel jangkar mengisi kolom ke bawah. Dua jebakan: menghapus baris jangkar menghapus rumus seluruh kolom, dan <code>'clear'</code> yang menulis <code>""</code> ke sel tumpahan diduga memicu <code>#REF!</code> di jangkar <i>(P-C)</i>. Sel tumpahan juga tidak punya <code>userEnteredValue</code> di API, jadi perlu dikenali lewat <i>P-F</i>.</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>a. Jangkar dan tumpahan tidak pernah ditulis</h4>
+<ul><li class="plus"><code>clear</code> hanya menyentuh kolom input, melewati sel jangkar dan tumpahan</li><li class="plus">Hapus baris jangkar dialihkan ke <code>'clear'</code> (kolom input saja), formula tetap hidup</li><li class="plus">Dicakup kasus uji 33 dan 36</li><li class="minus">Butuh deteksi sel tumpahan (bergantung hasil P-F)</li></ul></div>
+<div class="opt"><h4>b. Tolak hapus baris jangkar dengan error</h4>
+<ul><li class="plus">Paling jelas</li><li class="minus">Rencana uji menulis "ditolak/dialihkan" tanpa memilih; baris pertama data hampir selalu jangkar, jadi hapus baris itu selalu error</li></ul></div>
+<div class="opt"><h4>c. Tab dengan ARRAYFORMULA = selalu <code>'clear'</code></h4>
+<ul><li class="plus">Sederhana</li><li class="minus">Tidak menyelesaikan masalah penulisan ke tumpahan, dan terlalu kasar untuk pola yang umum</li></ul></div>
+</div>
+</div>
+
+<div class="q" id="q3">
+<h3>3. <code>INDIRECT</code> / <code>OFFSET</code> yang targetnya tidak pasti</h3>
+<p>Kalau argumennya literal (<code>"Kas!G5"</code>) target bisa diurai. Kalau argumennya sel (<code>INDIRECT(Pengaturan!B8)</code>) targetnya baru ketahuan saat hitung, jadi rumus itu bisa menunjuk tab mana pun.</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>a. Target tak pasti memblok seluruh spreadsheet</h4>
+<ul><li class="plus">Satu-satunya cara yang benar-benar aman</li><li class="plus">Target literal hanya memblok tab yang disebut</li><li class="plus">Kasus uji 40 menjaga agar blokir tidak bocor ke spreadsheet bersih</li><li class="minus">Satu rumus <code>INDIRECT</code> di tab mana pun membuat semua tab jatuh ke <code>'clear'</code>. Perlu dicatat di dokumentasi, dan mungkin saklar per koneksi (nama belum ada)</li></ul></div>
+<div class="opt"><h4>b. Hanya blok tab tempat rumus itu berada</h4>
+<ul><li class="plus">Dampak sempit</li><li class="minus">Rumus itu mungkin menunjuk tab lain, jadi tidak aman</li></ul></div>
+<div class="opt"><h4>c. Abaikan <code>INDIRECT</code>/<code>OFFSET</code></h4>
+<ul><li class="minus">Diam-diam menunjuk data lain setelah baris bergeser</li></ul></div>
+</div>
+<p class="mute">Catatan: <code>INDIRECT("B"&amp;ROW()-1)</code> relatif terhadap baris sendiri dan sebenarnya tetap benar. Membedakannya secara statis tidak realistis, jadi kasus 41 dan 42 sengaja konservatif (<code>clear</code>).</p>
+</div>
+
+<div class="q" id="q4">
+<h3>4. Named range: baca <code>namedRanges</code> dari mana, dan kapan</h3>
+<p>Nama seperti <code>TarifPPN</code> tidak muncul di teks formula yang merujuknya, jadi pemindai formula tidak akan melihatnya. Harus ada pembacaan <code>namedRanges</code> dari metadata spreadsheet. Perilaku Sheets saat baris yang dirujuk dihapus belum diketahui (nama jadi <code>#REF!</code> atau dihapus, <i>P-D</i>).</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>a. Baca bersama metadata tab, simpan di cache global</h4>
+<ul><li class="plus">Pola sama dengan cache header yang sudah disetujui (kunci <code>spreadsheetId</code>, masa berlaku sama, <code>refresh()</code> menyegarkan)</li><li class="plus">Tanpa request tambahan di jalur hapus kalau cache segar</li><li class="minus">Nama yang baru dibuat orang baru terlihat setelah cache kedaluwarsa (lihat nomor 7)</li></ul></div>
+<div class="opt"><h4>b. Baca setiap kali <code>delete()</code></h4>
+<ul><li class="plus">Selalu segar</li><li class="minus">Satu request tambahan per hapus, padahal kuota 60 baca per menit per pengguna</li></ul></div>
+<div class="opt"><h4>c. Tab yang punya named range = selalu <code>'clear'</code></h4>
+<ul><li class="plus">Tidak perlu membaca apa pun</li><li class="minus">Tidak bisa tahu tab punya named range tanpa membaca juga</li></ul></div>
+</div>
+</div>
+
+<div class="q" id="q5">
+<h3>5. Kolom <code>ROW()-1</code> dan primary key dari formula</h3>
+<p>Kolom <code>=ROW()-1</code> tidak menghasilkan <code>#REF!</code>, tapi setelah <code>remove</code> semua baris di bawah R mendapat nilai satu lebih kecil. Kalau kolom itu primary key model, PK baris lain berubah.</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>a. PK berupa formula = selalu <code>'clear'</code>; selain itu hanya peringatan</h4>
+<ul><li class="plus">PK model tidak pernah bergeser diam-diam</li><li class="plus">Kolom <code>ROW()-1</code> yang bukan PK cukup diberi peringatan di hasil <code>delete()</code></li><li class="minus">Satu aturan khusus lagi di pemindai</li></ul></div>
+<div class="opt"><h4>b. Peringatan saja</h4>
+<ul><li class="plus">Sederhana</li><li class="minus">PK bisa berubah tanpa error</li></ul></div>
+<div class="opt"><h4>c. Tolak</h4>
+<ul><li class="minus">Menolak operasi yang bisa dilakukan aman lewat <code>'clear'</code></li></ul></div>
+</div>
+<p class="mute">Terkait: mode nomor baris (<code>SHEET_ROW</code>) sudah default <code>'clear'</code>, jadi tidak terkena ini.</p>
+</div>
+
+<div class="q" id="q6">
+<h3>6. Yang tidak bisa dijaga: dicatat sebagai batas dukungan?</h3>
+<p><code>IMPORTRANGE</code> dari file lain tidak bisa dideteksi dari satu spreadsheet. Tabel Sheets (<code>Tabel1[Kolom]</code>), pivot, filter, grafik, validasi data, dan format bersyarat belum diuji. Usulanku: tulis semuanya sebagai batas dukungan di dokumentasi driver, sejalan dengan aturan proyek "batas dukungan ditulis eksplisit".</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>a. Dokumentasikan sebagai batas, uji setelah ada data nyata</h4>
+<ul><li class="plus">Jujur soal apa yang dijamin</li><li class="plus">Pemakai yang pakai <code>IMPORTRANGE</code> bisa memilih <code>'clear'</code> per model (default per model sudah bisa ditimpa)</li></ul></div>
+<div class="opt"><h4>b. Tahan rilis sampai semuanya teruji</h4>
+<ul><li class="minus">Tidak realistis tanpa data nyata (lihat bagian rencana uji)</li></ul></div>
+</div>
+</div>
+
+<div class="q" id="q7">
+<h3>7. Cache tab lain bisa basi saat <code>delete()</code> memutuskan</h3>
+<p class="mute" style="margin-top:-6px">Temuan dari aturan yang sudah disetujui, tidak ada di file riset.</p>
+<p>Formula tab lain dibaca dari cache global, yang default-nya berlaku 6 jam. Kalau seseorang menambah formula lintas tab (<code>=Kas!G12</code>) dalam masa itu, <code>delete()</code> tidak melihatnya, memilih <code>fix</code> atau <code>remove</code>, dan formula itu jadi <code>#REF!</code>. Bagian aturan "tab ini dibaca segar, tab lain dari cache" tidak menutup celah ini.</p>
+<div class="opts">
+<div class="opt rec"><span class="tag">Rekomendasi</span><h4>a. Terima, tulis di dokumentasi, sediakan <code>refresh()</code></h4>
+<ul><li class="plus">Tidak menambah request</li><li class="plus">Pola yang sama dengan header yang sudah disetujui</li><li class="minus">Ada jendela risiko sampai 6 jam (bisa dikecilkan lewat <code>cacheDuration</code>)</li></ul></div>
+<div class="opt"><h4>b. Baca ulang tab lain yang berformula saat <code>delete()</code></h4>
+<ul><li class="plus">Tidak ada jendela risiko</li><li class="minus">Satu <code>batchGet</code> besar per hapus, menggerus kuota baca</li></ul></div>
+<div class="opt"><h4>c. Cache khusus formula dengan masa berlaku pendek</h4>
+<ul><li class="plus">Kompromi</li><li class="minus">Opsi baru dengan nama yang perlu disetujui</li></ul></div>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="uji"><div class="in">
+<h2>Rencana uji, ringkas</h2>
+<p>Rencana lengkap (rancangan fixture, 42 kasus, 9 poin data nyata) ada di <code>sheets-fixture/rencana-uji.md</code>. Dua spreadsheet karangan sendiri: <b>Fixture A</b> (bersih, jalur utama) dan <b>Fixture B</b> (salinan A ditambah tab <code>Dinamis</code> dengan <code>INDIRECT</code>, khusus kasus 40 sampai 42 agar A tidak ikut terkunci ke <code>clear</code>). Setiap kasus dimulai dari salinan baru. Tab: <code>Pengaturan</code>, <code>Akun</code>, <code>Kas</code> (30 baris), <code>KasKecil</code>, <code>Piutang</code>, <code>Cicilan</code>, <code>Anggaran</code>, <code>Rekap</code>, <code>Larik</code>, <code>Tren</code>.</p>
+
+<h3>Jumlah kasus menurut hasil yang diharapkan</h3>
+<div class="tw"><table class="stack">
+<thead><tr><th>Hasil</th><th>Jumlah</th><th>Kasus</th></tr></thead>
+<tbody>
+<tr><td><span class="b fx">fix</span></td><td><span class="cnt">10</span></td><td>1, 2, 5, 7, 9, 12, 15, 17, 18, 20. Kasus 14 (baris seed) bersyarat: <code>fix</code> setelah perluasan yang sudah disetujui, <code>clear</code> kalau ketat.</td></tr>
+<tr><td><span class="b cl">clear</span></td><td><span class="cnt">16</span></td><td>3, 4, 6, 8, 10, 11, 14 (versi ketat), 24, 25, 26, 33, 37, 39, 40, 41, 42</td></tr>
+<tr><td><span class="b rm">remove</span></td><td><span class="cnt">14</span></td><td>16, 19, 21, 22, 23, 27, 28, 29, 30, 31, 32, 34, 35, 38</td></tr>
+<tr><td><span class="b rj">tolak</span></td><td><span class="cnt">1</span></td><td>13 (hapus header)</td></tr>
+<tr><td>uji jalur <code>clear</code></td><td><span class="cnt">1</span></td><td>36 (paksa <code>clear</code> di tumpahan array)</td></tr>
+<tr><td><b>Total</b></td><td><span class="cnt">42</span></td><td>Kasus 6 dan 36 sengaja menguji kelemahan aturan. Kasus 14 sudah dihitung di <code>clear</code>, jadi dengan perluasan seed angkanya jadi fix 11, clear 15.</td></tr>
+</tbody></table></div>
+<p>Tiap kasus diverifikasi lima hal: hasil metode, teks rumus pasca-hapus di sel yang diperbaiki, tidak ada <code>#REF!</code> di seluruh spreadsheet (dibaca dengan <code>FORMULA</code> dan nilai terformat), jumlah baris dan nilai kunci, serta tab lain tidak berubah selain pergeseran acuan yang wajar.</p>
+
+<h3>Probe Fase 0: harus jalan di Sheets asli dulu</h3>
+<p>Semua kolom "hasil" di atas bergantung pada asumsi ini. Tanpa probe, fixture tidak boleh dipercaya. Rencana uji menyebut kasus 6, 11, 36, 40 bergantung langsung pada probe; kolom terakhir di bawah adalah perkiraanku untuk sisanya.</p>
+<div class="tw"><table class="stack">
+<thead><tr><th>Probe</th><th>Yang dibuktikan</th><th>Menentukan</th></tr></thead>
+<tbody>
+<tr><td class="n"><b>P-A</b></td><td>Hapus baris 10 dari <code>SUM(C5:C10)</code> jadi <code>C5:C9</code>; <code>SUM(C10:C10)</code> jadi <code>#REF!</code>; hapus 10-11 dari <code>SUM(C10:C11)</code> jadi <code>#REF!</code>; hapus 10 dari <code>C10:C11</code> jadi <code>C10:C10</code></td><td>Pertanyaan 1, kasus 6 dan 11</td></tr>
+<tr><td class="n"><b>P-B</b></td><td>Teks formula yang dikembalikan API untuk acuan sel tunggal yang baris-nya terhapus (<code>=#REF!+C9-D9</code>?)</td><td>Bisa tidaknya deteksi pasca-hapus sebagai jaring pengaman <i>(perkiraanku)</i></td></tr>
+<tr><td class="n"><b>P-C</b></td><td><code>values.clear</code> / <code>updateCells</code> ke sel tumpahan array: apakah jangkar jadi <code>#REF!</code></td><td>Pertanyaan 2, kasus 36</td></tr>
+<tr><td class="n"><b>P-D</b></td><td>Named range sel tunggal yang barisnya dihapus: nama jadi <code>#REF!</code> atau hilang</td><td>Pertanyaan 4, kasus 24 <i>(perkiraanku)</i></td></tr>
+<tr><td class="n"><b>P-E</b></td><td><code>deleteDimension</code> lalu <code>updateCells</code> dalam satu <code>batchUpdate</code>: posisi tulis memakai indeks pasca-hapus, dan benar-benar atomik</td><td>Semua kasus <code>fix</code> <i>(perkiraanku)</i></td></tr>
+<tr><td class="n"><b>P-F</b></td><td><code>spreadsheets.get</code> dengan <code>fields=...userEnteredValue,formattedValue,effectiveValue</code>: apakah sel tumpahan array bisa dikenali (ada nilai, tanpa <code>userEnteredValue</code>)</td><td>Pertanyaan 2, kasus 33 dan 36 <i>(perkiraanku)</i></td></tr>
+</tbody></table></div>
+
+<h3>Yang hanya bisa ditambah data nyata</h3>
+<p>Fixture karangan tidak bisa menjawab ini. Kalau bisa menyediakan satu atau dua spreadsheet nyata yang sudah dianonimkan, daftar rumus per tab (tanpa data) sudah cukup untuk dua poin pertama.</p>
+<ul>
+<li><b>Distribusi rumus asli:</b> seberapa sering baris seed berbeda, sel tunggal lintas tab, <code>ARRAYFORMULA</code>/<code>QUERY</code>, <code>INDIRECT</code>/<code>OFFSET</code>. Menentukan apakah <code>'clear'</code> sebagai default terlalu sering aktif sampai tak berguna.</li>
+<li><b>Nama sheet dan acuan aneh:</b> spasi, apostrof, huruf non-ASCII (<code>'Buku Kas'!C10</code>), <code>A:A</code>, <code>C2:C</code>, <code>$</code> campuran. Menguji pemindai teks formula.</li>
+<li><b>Objek non-rumus:</b> Tabel Sheets, pivot, filter, format bersyarat, validasi data, baris tersembunyi, sel gabungan.</li>
+<li><b>Kebiasaan:</b> koreksi manual di tengah rantai, saldo awal tiap bulan, baris total di bawah data, dua tabel di satu tab.</li>
+<li><b>Skala dan locale:</b> 5.000 sampai 50.000 baris (biaya baca untuk memindai acuan, kuota), spreadsheet berlokal Indonesia.</li>
+</ul>
+<p class="note"><b>Keterbatasan riset:</b> hanya 2 template resmi (deskripsinya saja) dan 7 sumber tutorial/komunitas yang terbaca. Temuan pola <b>bukan sampel representatif</b>; itu alasan data nyata penting.</p>
+</div></section>
+
+<footer class="band"><div class="in">
+<p>Sumber: <code>sheets-fixture/rencana-uji.md</code> (riset, belum ada yang dijalankan di Sheets asli) dan <code>notes/rencana-driver-sheets.md</code> di fluent-ts-models (branch <code>docs/sheets-decisions</code>), keputusan 2026-12-23. Pertanyaan 7 adalah temuan tambahan, belum ada di dokumen mana pun. Semua perilaku Sheets di halaman ini adalah ekspektasi sampai probe Fase 0 dijalankan.</p>
+</div></footer>
+
+</body>
+</html>
