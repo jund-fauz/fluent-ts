@@ -1,8 +1,10 @@
-import { KArray, KObject } from "@jund-fauz/j-kompact"
+import { KObject } from "@jund-fauz/j-kompact"
 import type { Builder } from "./Builder.ts"
 import { ModelNotFoundException } from "./Exceptions.ts"
 import type { Model } from "./Model.ts"
 import type { PlainSetting } from "../Query/Builder.ts"
+import { Collection } from "../Support/Array/Collection.ts"
+import { keysOf, type ItemCallback, type Retriever } from "../Support/collectionHelpers.ts"
 
 /**
  * What a model query returns for a list: `Models`, or a plain array when `FluentConfig` declares
@@ -11,6 +13,9 @@ import type { PlainSetting } from "../Query/Builder.ts"
 export type ModelsResult<T extends Model> = [PlainSetting] extends [true] ? T[]
     : [PlainSetting] extends [false] ? Models<T>
     : Models<T> | T[]
+
+/** What `Models.map` returns: `Models` when the callback returns models, otherwise a base `Collection`. */
+export type MappedModels<U> = [U] extends [Model] ? Models<U> : Collection<U>
 
 type Predicate<M> = (value: M, index: number, array: M[]) => unknown
 
@@ -35,18 +40,23 @@ const keyOf = (value: unknown): unknown => value !== null && typeof value === 'o
     ? (value as Model).getKey()
     : value
 
+/** Whether the value is a model (duck-typed: `Models.ts` only imports the `Model` type). */
+const isModel = (value: unknown): boolean => value !== null && typeof value === 'object'
+    && typeof (value as Model).getKey === 'function' && typeof (value as Model).getAttribute === 'function'
+
 /** A model's key as a dictionary key; like a PHP array key, `1` and `'1'` are the same one. */
 const dictionaryKey = (model: Model): string => String(model.getKey() ?? '')
 
 /**
- * Laravel's `Illuminate\Database\Eloquent\Collection`: a `KArray` of models (decision 0020). Queries return it
- * where Laravel returns an Eloquent Collection, unless `returnPlainObject` asks for plain arrays.
+ * Laravel's `Illuminate\Database\Eloquent\Collection`: a {@link Collection} of models (decisions 0020, 0021).
+ * Queries return it where Laravel returns an Eloquent Collection, unless `returnPlainObject` asks for plain arrays.
  *
- * ⚠ Methods that Laravel's Eloquent Collection overrides but that `Array` or `KArray` already define
- * (`unique`, `except`) keep the `Array`/`KArray` behaviour here, see the decision note. `find` is the one
- * approved override: a callback behaves as `Array.prototype.find`, anything else is a primary key.
+ * Like Eloquent: `find`, `contains`, `diff`, `intersect`, `only`, `merge`, `unique()` and `except` work by primary
+ * key; `map` stays `Models` only when every result is a model, and `flatMap`, `pluck`, `indexes` (Laravel's
+ * `keys`), `zip`, `collapse`, `flatten` and `pad` return a base `Collection`. `find` with a callback is
+ * `Array.prototype.find`.
  */
-export class Models<M extends Model = Model> extends KArray<M> {
+export class Models<M extends Model = Model> extends Collection<M> {
     /** `Models` of `items`; the array itself is not kept. */
     static fromModels<T extends Model>(items: Iterable<T>): Models<T> {
         const models = new Models<T>()
@@ -263,17 +273,17 @@ export class Models<M extends Model = Model> extends KArray<M> {
     }
 
     /** The models whose primary key is not among the keys of `items`. */
-    override diff(items: Iterable<M>): Models<M> {
+    override diff(items: Iterable<M>): this {
         const dictionary = new Map(this.dictionaryOf(items))
 
-        return Models.fromModels(this.filterModels(model => !dictionary.has(dictionaryKey(model))))
+        return this.newModels(this.filterModels(model => !dictionary.has(dictionaryKey(model))))
     }
 
     /** The models whose primary key is among the keys of `items`. */
-    override intersect(items: Iterable<M>): Models<M> {
+    override intersect(items: Iterable<M>): this {
         const dictionary = new Map(this.dictionaryOf(items))
 
-        return Models.fromModels(this.filterModels(model => dictionary.has(dictionaryKey(model))))
+        return this.newModels(this.filterModels(model => dictionary.has(dictionaryKey(model))))
     }
 
     /** The models with these primary keys (`null` or no argument: all of them), one per key. */
@@ -298,7 +308,94 @@ export class Models<M extends Model = Model> extends KArray<M> {
         return Models.fromModels(dictionary.values())
     }
 
+    /**
+     * Laravel's Eloquent `unique`: without a key, one model per primary key (in the place of the first one, the
+     * last model with that key wins); with a field or callback, {@link Collection.unique}.
+     */
+    override unique(key?: Retriever<M> | null, strict = false): this {
+        if (key !== null && key !== undefined) {
+            return super.unique(key, strict)
+        }
+
+        return this.newModels(this.dictionaryOf(this).values())
+    }
+
+    /** Laravel's Eloquent `except`: the models without these primary keys (or models), one per key; `null` keeps all. */
+    override except(keys: Iterable<unknown> | null | undefined): this
+    override except(...keys: unknown[]): this
+    override except(...args: unknown[]): this {
+        const keys = keysOf(args)
+
+        if (keys === null) {
+            return this.newModels(this)
+        }
+
+        const removed = new Set(keys.map(each => String(keyOf(each) ?? '')))
+
+        return this.newModels([...this.dictionaryOf(this).values()].filter(model => !removed.has(dictionaryKey(model))))
+    }
+
+    // Base collections (Laravel's `toBase()`)
+
+    /** Laravel's Eloquent `map`: `Models` when every result is a model, otherwise a base {@link Collection}. */
+    override map<U>(callbackfn: ItemCallback<M, U>): MappedModels<U> {
+        const result = super.map(callbackfn)
+
+        return (result.every(isModel) ? result : Collection.from(result)) as MappedModels<U>
+    }
+
+    /** Laravel: `map` then `collapse`, so always a base {@link Collection}. */
+    override flatMap<U>(callbackfn: ItemCallback<M, U[] | U>): Collection<U> {
+        return this.toBaseCollection().flatMap(callbackfn)
+    }
+
+    /** The values of an attribute (dotted path) of each model, as a base {@link Collection} (or a keyed `KObject`). */
+    override pluck(field: string): Collection<any>
+    override pluck(field: string, keyField: string): KObject<any>
+    override pluck(field: string, keyField?: string): Collection<any> | KObject<any> {
+        const base = this.toBaseCollection()
+
+        return keyField === undefined ? base.pluck(field) : base.pluck(field, keyField)
+    }
+
+    /** Laravel's `keys`: the indexes, as a base {@link Collection}. */
+    override indexes(): Collection<number> {
+        return this.toBaseCollection().indexes()
+    }
+
+    override zip(...others: Iterable<unknown>[]): Collection<Collection<unknown>> {
+        return this.toBaseCollection().zip(...others)
+    }
+
+    override collapse(): Collection<any> {
+        return this.toBaseCollection().collapse()
+    }
+
+    override flatten(depth?: number): Collection<any> {
+        return this.toBaseCollection().flatten(depth)
+    }
+
+    override pad(size: number, value: M): Collection<M> {
+        return this.toBaseCollection().pad(size, value)
+    }
+
     // Internals
+
+    /** A base `Collection` with these models, like Laravel's `toBase()`. */
+    protected toBaseCollection(): Collection<M> {
+        return Collection.from(this)
+    }
+
+    /** A collection of this class with `items`. */
+    protected newModels(items: Iterable<M>): this {
+        const models = new (this.constructor as new () => this)()
+
+        for (const item of items) {
+            models.push(item)
+        }
+
+        return models
+    }
 
     protected eachModel(callback: (model: M) => unknown): this {
         for (const model of this) {

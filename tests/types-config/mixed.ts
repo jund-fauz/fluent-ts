@@ -1,6 +1,6 @@
 // Checked by tsconfig.mixed.json only: the augmentation would change the types of every other file.
 import { KArray, KObject } from "@jund-fauz/j-kompact"
-import { Models } from "fluent-ts"
+import { Collection, Models } from "fluent-ts"
 import { User } from "../models.ts"
 
 declare module "fluent-ts" {
@@ -10,12 +10,13 @@ declare module "fluent-ts" {
 }
 
 export async function mixedResults() {
-    // Some connections return plain values, so a result is either one: array methods work, KArray ones need narrowing.
+    // Some connections return plain values, so a result is either one: array methods work, Collection ones need narrowing.
     const users = await User.all()
-    const names: string[] = users.map(user => user.name)
-    // @ts-expect-error a KArray-only method needs narrowing first
-    users.unique()
-    if (users instanceof KArray) users.unique()
+    const names = users.map(user => user.name)
+    // @ts-expect-error a Collection-only method needs narrowing first
+    users.pluck('name')
+    if (users instanceof Collection) users.pluck('name')
+    if (users instanceof KArray) users.chunk(2)
     // @ts-expect-error Models methods need narrowing too
     users.modelKeys()
     if (users instanceof Models) users.modelKeys()

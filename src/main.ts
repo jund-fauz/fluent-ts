@@ -8,7 +8,7 @@ export { Attribute, attribute, type AttributeGetter, type AttributeSetter } from
 export type { Castable, Caster, CasterClass, CastsAttributes, CastsInboundAttributes, CastType, EnumLike, SerializesCastableAttributes } from "./Eloquent/Casts/CastsAttributes.ts"
 export { AsArrayObject, AsCollection, AsEncryptedArrayObject, AsEncryptedCollection } from "./Eloquent/Casts/ClassCasts.ts"
 export { MassAssignmentException, MissingAttributeException, ModelNotFoundException } from "./Eloquent/Exceptions.ts"
-export { Models, type ModelsResult } from "./Eloquent/Models.ts"
+export { Models, type MappedModels, type ModelsResult } from "./Eloquent/Models.ts"
 export { Model, type Attributes, type ForwardedStatics, type ModelStatic } from "./Eloquent/Model.ts"
 export {
     Builder as QueryBuilder, JoinClause, operators, type AnyBuilder, type CollectionResult, type FluentConfig, type KeyedResult, type OperatorArgs, type QueryWhereArgs, type WhereValue,

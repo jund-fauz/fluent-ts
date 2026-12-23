@@ -11,8 +11,8 @@ declare module "fluent-ts" {
 export async function plainResults() {
     const users = await User.all()
     const list: User[] = users
-    // @ts-expect-error a plain array has no KArray methods
-    users.unique()
+    // @ts-expect-error a plain array has no Collection methods
+    users.pluck('name')
     // @ts-expect-error nor does it have Models methods
     users.modelKeys()
     // @ts-expect-error nor is it a KArray

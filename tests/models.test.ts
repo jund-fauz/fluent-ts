@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { KArray, KObject } from "@jund-fauz/j-kompact"
-import { Attribute, attribute, DB, Model, ModelNotFoundException, Models, type Connection } from "fluent-ts"
+import { Attribute, attribute, Collection, DB, Model, ModelNotFoundException, Models, type Connection } from "fluent-ts"
 import { BunDriver } from "fluent-ts/bun"
 import { fakeDriver } from "./fakeDriver.ts"
 
@@ -31,6 +31,8 @@ class Other extends Model {
 }
 
 const post = (id: number, title = `Post ${id}`): Post => new Post().newFromBuilder({ id, title, secret: 'x' })
+/** Whether j-kompact builds new arrays with the constructor of `this` (0.14.0), not a plain KArray (0.13.0). */
+const keepsClass = Collection.from([1]).clone() instanceof Collection
 const keys = (models: Iterable<Model>): unknown[] => [...models].map(model => model.getKey())
 
 describe('Models', () => {
@@ -40,6 +42,7 @@ describe('Models', () => {
         const models = list()
 
         expect(models).toBeInstanceOf(Models)
+        expect(models).toBeInstanceOf(Collection)
         expect(models).toBeInstanceOf(KArray)
         expect(Array.isArray(models)).toBe(true)
         expect(models.length).toBe(3)
@@ -185,13 +188,76 @@ describe('Models', () => {
         expect(keys(models)).toEqual([3, 1])
     })
 
-    test('existing KArray and Array methods are not overridden', () => {
-        expect(Models.prototype.hasOwnProperty('unique')).toBe(false)
-        expect(Models.prototype.hasOwnProperty('except')).toBe(false)
-        expect(Models.prototype.hasOwnProperty('map')).toBe(false)
+    test('filter and includes are not overridden; filter keeps Models', () => {
         expect(Models.prototype.hasOwnProperty('filter')).toBe(false)
         expect(Models.prototype.hasOwnProperty('includes')).toBe(false)
         expect(list().filter(model => model.id > 1)).toBeInstanceOf(Models)
+        expect(list().where('id', '>', 1)).toBeInstanceOf(Models)
+        expect(keys(list().where('id', '>', 1))).toEqual([2, 3])
+    })
+
+    test('unique: one model per primary key (Eloquent), or Collection.unique with a key', () => {
+        const models = Models.fromModels([post(1, 'a'), post(2, 'b'), post(1, 'c'), post(3, 'b')])
+        const unique = models.unique()
+
+        expect(unique).toBeInstanceOf(Models)
+        expect(keys(unique)).toEqual([1, 2, 3])
+        // Like a PHP array key: the first position, the last model with that key.
+        expect(unique[0]!.title).toBe('c')
+        expect(models.length).toBe(4)
+        expect(keys(models.unique('title'))).toEqual([1, 2, 1])
+        expect(models.unique(model => model.title)).toBeInstanceOf(Models)
+    })
+
+    test('except: the models without these primary keys (Eloquent)', () => {
+        const models = list()
+
+        expect(keys(models.except([2]))).toEqual([1, 3])
+        expect(keys(models.except(1, 3))).toEqual([2])
+        expect(keys(models.except([post(1)]))).toEqual([2, 3])
+        expect(keys(models.except(['2']))).toEqual([1, 3])
+        expect(keys(models.except(null))).toEqual([1, 2, 3])
+        expect(models.except([2])).toBeInstanceOf(Models)
+        expect(keys(Models.fromModels([post(1), post(1), post(2)]).except([2]))).toEqual([1])
+    })
+
+    test('map stays Models only when every result is a model (Eloquent toBase)', () => {
+        const models = list()
+        const same = models.map(model => model)
+        const titles = models.map(model => model.title)
+
+        expect(same).toBeInstanceOf(Models)
+        expect(titles).toBeInstanceOf(Collection)
+        expect(titles).not.toBeInstanceOf(Models)
+        expect([...titles]).toEqual(['Post 1', 'Post 2', 'Post 3'])
+        expect(Models.fromModels<Post>([]).map(model => model.title)).toBeInstanceOf(Models)
+        expect(models.map((model, index) => index ? model.title : model)).not.toBeInstanceOf(Models)
+    })
+
+    test('flatMap and pluck return a base Collection', () => {
+        const models = list()
+        const base = (value: unknown) => value instanceof Collection && !(value instanceof Models)
+
+        expect(base(models.flatMap(model => [model.id, model.id]))).toBe(true)
+        expect([...models.flatMap(model => [model.id, model.id])]).toEqual([1, 1, 2, 2, 3, 3])
+        expect(base(models.pluck('title'))).toBe(true)
+        expect([...models.pluck('title')]).toEqual(['Post 1', 'Post 2', 'Post 3'])
+        expect(models.pluck('title', 'id').toJSON()).toEqual({ 1: 'Post 1', 2: 'Post 2', 3: 'Post 3' })
+        expect([...models.indexes()]).toEqual([0, 1, 2])
+        expect(keys(models.pad(4, post(9)))).toEqual([1, 2, 3, 9])
+    })
+
+    // j-kompact 0.14.0 builds these results with the constructor of `this`; 0.13.0 always gives a plain KArray.
+    test.skipIf(!keepsClass)('indexes, zip, collapse, flatten and pad give a base Collection (j-kompact 0.14.0)', () => {
+        const models = list()
+        const base = (value: unknown) => value instanceof Collection && !(value instanceof Models)
+
+        expect(base(models.indexes())).toBe(true)
+        expect([...models.indexes()]).toEqual([0, 1, 2])
+        expect(base(models.zip([4, 5, 6]))).toBe(true)
+        expect(base(models.collapse())).toBe(true)
+        expect(base(models.flatten())).toBe(true)
+        expect(base(models.pad(4, post(9)))).toBe(true)
     })
 
     test('a query in plain mode returns plain arrays', async () => {

@@ -1,6 +1,6 @@
 // Checked by `tsc`, never executed: each line below must be a type error.
 import { KArray } from "@jund-fauz/j-kompact"
-import type { Builder, Models } from "fluent-ts"
+import { collect, type Builder, type Collection, type Models } from "fluent-ts"
 import { User } from "./models.ts"
 
 export function invalidUsage() {
@@ -49,10 +49,14 @@ export function modelBuilderUsage() {
 }
 
 export async function resultTypes() {
-    // With nothing declared in FluentConfig a list is a KArray and a keyed result a KObject (decision 0014).
+    // With nothing declared in FluentConfig a list is a Collection (Models for models) and a keyed result a
+    // KObject (decisions 0014, 0021).
     const users = await User.all()
-    const names: string[] = users.map(user => user.name)
-    const unique: KArray<User> = users.unique()
+    const names: Collection<string> = users.map(user => user.name)
+    const same: Models<User> = users.map(user => user)
+    const unique: Models<User> = users.unique()
+    const asKArray: KArray<User> = users
+    const rows: Collection<Record<string, unknown>> = await User.query().toBase().get()
     const byId = await User.pluck('name', 'id')
     const plain: Record<string, unknown> = byId.toJSON()
     const keys: unknown[] = users.modelKeys()
@@ -60,6 +64,25 @@ export async function resultTypes() {
     const callback: User | undefined = users.find(user => user.id === 1)
     const several: Models<User> = users.find([1, 2])
     const query: Builder<User> = users.toQuery()
-    void unique, plain, keys, one, callback, several, query
+    void same, unique, asKArray, rows, plain, keys, one, callback, several, query
     return names
+}
+
+export function collectionTypes() {
+    // The Laravel forms win over the KArray-shaped "shadow" overloads (decision 0021).
+    const items = collect([{ id: 1, price: 2 }])
+    const where: Collection<{ id: number, price: number }> = items.where('id', 1)
+    const whereOperator: Collection<{ id: number, price: number }> = items.where('id', '>', 0)
+    const whereItem: Collection<{ id: number, price: number }> = items.where('id', { id: 1, price: 2 })
+    const max: number | null = collect([1, 2]).max()
+    const min: number | null = collect([1, 2]).min()
+    const sum: number = items.sum('price')
+    const precise: string = items.sum('price', { needPrecision: true })
+    const plucked: Collection<any> = items.pluck('id')
+    const taken: Collection<{ id: number, price: number }> = items.take(1)
+    // A Collection is still a KArray for TypeScript; through a KArray type, `where` is typed as KArray's.
+    const asKArray: KArray<{ id: number, price: number }> = items
+    // @ts-expect-error a Collection's max() may be null
+    const notNull: number = collect([1]).max()
+    return [where, whereOperator, whereItem, max, min, sum, precise, plucked, taken, asKArray, notNull]
 }
