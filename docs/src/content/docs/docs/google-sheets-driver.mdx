@@ -1,0 +1,19 @@
+---
+title: Driver Google Sheets
+description: Rencana driver Google Sheets: satu tab sebagai satu tabel.
+sidebar:
+  badge: Segera hadir
+---
+
+:::note[Segera hadir]
+Halaman ini penanda. Fitur ini belum dibuat; ia ada di rencana (fase 4b). Isi di bawah adalah rencana, bukan yang sudah tersedia, dan bisa berubah.
+:::
+
+## Rencana
+
+- Satu tab adalah satu tabel, baris 1 adalah header kolom, dan satu baris adalah satu record.
+- Akses lewat REST API dengan `fetch`, dengan login service account, OAuth, atau API key (hanya baca).
+- `where`, `orderBy`, `limit`, dan agregat dijalankan di JavaScript. `join` dan SQL mentah tidak didukung.
+- Urusan tampilan (format, merge, warna) bukan bagian dari fluent-ts.
+
+Status semua fase ada di [Status dan batas dukungan](/docs/status/).

@@ -1,0 +1,42 @@
+---
+title: Tabel padanan Eloquent ke fluent-ts
+description: Padanan kode Eloquent PHP di fluent-ts, untuk fitur yang sudah dibuat.
+---
+
+Tabel ini memetakan yang sering dipakai di Eloquent ke fluent-ts. Hanya hal yang sudah dibuat (fase 0 sampai 4) yang masuk. Tabel ini bertambah di tiap fase.
+
+| Eloquent (PHP) | fluent-ts (TypeScript) |
+|---|---|
+| `DB::table('users')->get()` | `await DB.table("users").get()` |
+| `DB::connection('pgsql')` | `DB.connection("pgsql")` |
+| `DB::raw('count(*)')` | `DB.raw("count(*)")` |
+| `DB::transaction(fn () => ...)` | `await DB.transaction(async () => ...)` |
+| `DB::listen(fn ($query) => ...)` | `DB.listen(query => ...)` |
+| `->from('users')` | `.fromTable("users")` |
+| `User::where('votes', '>', 10)->get()` | `await User.where("votes", ">", 10).get()` |
+| `User::find(1)` | `await User.find(1)` |
+| `User::findOrFail(1)` | `await User.findOrFail(1)` |
+| `User::create([...])` | `await User.create({ ... })` |
+| `$user->save()` | `await user.save()` |
+| `$user->name` | `user.name` (kolom di-`declare`) |
+| `User::on('mariadb')` | `User.on("mariadb")` |
+| `protected $table = 'x'` | `static override table = "x"` |
+| `protected $fillable = [...]` | `static override fillable = [...]` |
+| `protected $casts = [...]` | `static override casts = { ... }` |
+| `protected $hidden`, `$visible`, `$appends` | `static override hidden`, `visible`, `appends` |
+| `public $timestamps = false` | `static override timestamps = false` |
+| `protected function title(): Attribute` | `@attribute("title") protected titleAttribute()` |
+| `options->theme` | `options.theme` |
+| `Model::unguarded(fn)` | `Model.unguarded(() => ...)` (hanya di dalam fungsi) |
+| `Model::shouldBeStrict()` | `Model.shouldBeStrict()` |
+| `$query->cursor()`, `->lazy()` | `for await (const row of query.cursor())`, `query.lazy()` |
+| `Collection` | `KArray` (j-kompact) |
+| keyed `Collection` | `KObject` |
+| `Eloquent\Collection` | `Models` |
+| `Carbon` | `Temporal.ZonedDateTime` |
+| `$user->toArray()` | `user.toArray()` |
+| `$user->toJson()` | `JSON.stringify(user)` |
+| `->paginate(15)` | `await query.paginate(15)` |
+| `php artisan make:model Post` | `bun fluent make:model Post` |
+
+Alasan tiap perbedaan ada di [Beda dari Laravel](/docs/differences/).

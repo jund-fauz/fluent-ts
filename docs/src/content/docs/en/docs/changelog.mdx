@@ -1,0 +1,16 @@
+---
+title: Changelog
+description: fluent-ts release notes, and the order of finished phases before the first release.
+---
+
+fluent-ts has not been released: there are no version tags yet, and `package.json` has no version number. Per-release notes will appear here after the first release. Until then, here is the order of the phases that are done in the code:
+
+| Phase | Contents | Done |
+|---|---|---|
+| 0 | Foundation: connections, `DB`, grammar per dialect, transactions | 2026-12-20 |
+| 1 | The full query builder and pagination | 2026-12-20 |
+| 2 | Model core | 2026-12-20 |
+| 3 | Casts, accessors, serialization (compared with Eloquent 12.77.0) | 2026-12-20 |
+| 4 | Collections: `KArray`/`KObject`, `returnPlainObject`, the `Models` collection | 2026-12-21 (`Models`) |
+
+While the version is `0.x`, a minor version may contain breaking changes, and they will be written clearly in the release notes. The full plan and every design decision are in the `notes` folder in the [repo](https://github.com/jund-fauz/fluent-ts).
