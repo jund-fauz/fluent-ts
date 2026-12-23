@@ -17,6 +17,7 @@ export const id = {
     switchTo: 'English',
     github: 'GitHub',
   },
+  theme: { label: 'Pilih tema', auto: 'Otomatis', light: 'Terang', dark: 'Gelap' },
   hero: {
     title: 'Eloquent untuk TypeScript.',
     body: 'Query builder dan ORM yang bekerja seperti Eloquent Laravel: nama method, argumen, default, dan hasilnya sama, dengan type untuk kolom model. Bun dulu, mendukung SQLite, MariaDB, dan PostgreSQL.',

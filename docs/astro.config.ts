@@ -23,11 +23,9 @@ export default defineConfig({
       social: [{ icon: 'github', label: 'GitHub', href: site.repo }],
       editLink: { baseUrl: `${site.repo}/edit/main/docs/` },
       customCss: ['./src/styles/docs.css'],
-      // Situs ini hanya punya tema terang, jadi pilihan tema dimatikan.
+      // Pilihan tema bawaan Starlight (otomatis, gelap, terang); warnanya ada di docs.css.
       components: {
         Head: './src/components/Head.astro',
-        ThemeProvider: './src/components/ThemeProvider.astro',
-        ThemeSelect: './src/components/Empty.astro',
       },
       head: [{ tag: 'meta', attrs: { name: 'theme-color', content: '#3178C6' } }],
       expressiveCode: {
@@ -35,7 +33,7 @@ export default defineConfig({
         useStarlightUiThemeColors: false,
         styleOverrides: {
           codeBackground: '#1E2A3A',
-          borderColor: '#1E2A3A',
+          borderColor: 'var(--ft-code-border)',
           borderRadius: '0.5rem',
           frames: { frameBoxShadowCssValue: 'none' },
         },

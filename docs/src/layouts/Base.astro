@@ -1,5 +1,6 @@
 ---
 import { Font } from 'astro:assets';
+import ThemeScript from '../components/ThemeScript.astro';
 import { site } from '../config';
 import type { Copy } from '../i18n/id';
 import { pathOf } from '../i18n/paths';
@@ -29,6 +30,7 @@ const app = {
     <title>{t.meta.title}</title>
     <meta name="description" content={t.meta.description} />
     <meta name="theme-color" content="#3178C6" />
+    <ThemeScript />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href={here} />
     <link rel="alternate" hreflang="id" href={abs(pathOf('home', 'id'))} />
@@ -45,7 +47,7 @@ const app = {
     <Font cssVariable="--font-hanken" preload />
   </head>
   <body class="font-sans text-base leading-relaxed sm:text-[1.0625rem]">
-    <a href="#isi" class="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-white focus:p-3 focus:text-primary">{t.nav.skip}</a>
+    <a href="#isi" class="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-page focus:p-3 focus:text-link">{t.nav.skip}</a>
     <slot />
   </body>
 </html>

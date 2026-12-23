@@ -4,6 +4,8 @@
  * Palet A: biru TypeScript, biru tua, kuning JavaScript, dan putih.
  * Palet bawaan Tailwind dihapus, jadi warna lain tidak bisa dipakai.
  * Jangan pakai turunan (opacity, gradasi, bayangan).
+ * page, ink, dan link berubah menurut tema (data-theme di <html>, lihat ThemeScript.astro); empat
+ * warna lainnya sama di terang dan gelap.
  */
 @theme {
   --color-*: initial;
@@ -11,6 +13,10 @@
   --color-secondary: #1E2A3A;
   --color-accent: #F7DF1E;
   --color-white: #FFFFFF;
+  /* Latar halaman, teks dan garis di atasnya, serta judul, tautan, dan ikon di atasnya. */
+  --color-page: #FFFFFF;
+  --color-ink: #1E2A3A;
+  --color-link: #3178C6;
   --font-sans: var(--font-hanken);
   --font-mono: ui-monospace, 'Cascadia Code', Consolas, Menlo, monospace;
 }
@@ -22,9 +28,20 @@
     scroll-padding-top: 1.5rem;
     -webkit-tap-highlight-color: var(--color-accent);
   }
+  /* Gelap: teks putih di biru tua 14,5:1, kuning 10,7:1. Biru di biru tua hanya 3,2:1. */
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --color-page: #1E2A3A;
+    --color-ink: #FFFFFF;
+    --color-link: #F7DF1E;
+  }
+  /* Di gelap, bagian yang bersebelahan sama-sama biru tua: dipisah garis. */
+  :root[data-theme='dark'] :is(.on-page, #laravel) {
+    border-top: 2px solid var(--color-primary);
+  }
   body {
-    background: var(--color-white);
-    color: var(--color-secondary);
+    background: var(--color-page);
+    color: var(--color-ink);
     overflow-x: clip;
   }
   h1, h2, h3 {
@@ -41,9 +58,9 @@
     outline: 3px solid var(--color-accent);
     outline-offset: 3px;
   }
-  /* Di atas latar putih, fokus kuning tidak terlihat: pakai biru. */
-  .on-light :focus-visible {
-    outline-color: var(--color-primary);
+  /* Di atas latar putih, fokus kuning tidak terlihat: pakai biru (kuning lagi di gelap). */
+  .on-page :focus-visible {
+    outline-color: var(--color-link);
   }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }

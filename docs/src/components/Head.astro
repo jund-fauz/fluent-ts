@@ -4,3 +4,10 @@ import { Font } from 'astro:assets';
 ---
 <Default />
 <Font cssVariable="--font-hanken" preload />
+<script is:inline>
+  // theme-color mengikuti tema yang dipasang Starlight di <html data-theme>.
+  new MutationObserver(() => {
+    const color = document.documentElement.dataset.theme === 'dark' ? '#1E2A3A' : '#3178C6';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
+  }).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+</script>

@@ -6,7 +6,8 @@
 /*
  * Palet A, sama dengan landing: biru TypeScript #3178C6, biru tua #1E2A3A, kuning JavaScript
  * #F7DF1E (teks di atasnya #1E2A3A), putih. Rata, tanpa gradasi, opacity, atau bayangan.
- * Situs ini hanya punya tema terang.
+ * Terang dan gelap memakai empat warna yang sama. Pilihannya (otomatis mengikuti sistem, atau
+ * tetap) diatur ThemeSelect bawaan Starlight.
  */
 :root,
 :root[data-theme='light'] {
@@ -35,6 +36,38 @@
   --sl-shadow-sm: none;
   --sl-shadow-md: none;
   --sl-shadow-lg: none;
+  --ft-code-border: #1E2A3A;
+}
+
+/*
+ * Gelap: latar biru tua, teks putih (14,5:1), tautan kuning (10,7:1). Biru hanya untuk garis dan
+ * bidang berteks putih (4,5:1), karena sebagai teks di atas biru tua hanya 3,2:1.
+ */
+:root[data-theme='dark'] {
+  --sl-color-white: #FFFFFF;
+  --sl-color-gray-1: #FFFFFF;
+  --sl-color-gray-2: #FFFFFF;
+  --sl-color-gray-3: #FFFFFF;
+  --sl-color-gray-4: #FFFFFF;
+  --sl-color-gray-5: #3178C6;
+  --sl-color-gray-6: #1E2A3A;
+  --sl-color-gray-7: #1E2A3A;
+  --sl-color-black: #1E2A3A;
+  --sl-color-accent-low: #1E2A3A;
+  --sl-color-accent: #3178C6;
+  --sl-color-accent-high: #FFFFFF;
+  --sl-color-text: #FFFFFF;
+  --sl-color-text-accent: #F7DF1E;
+  --sl-color-text-invert: #1E2A3A;
+  --sl-color-bg: #1E2A3A;
+  --sl-color-bg-nav: #1E2A3A;
+  --sl-color-bg-sidebar: #1E2A3A;
+  --sl-color-bg-inline-code: #1E2A3A;
+  --sl-color-hairline: #3178C6;
+  --sl-color-hairline-light: #3178C6;
+  --sl-color-hairline-shade: #3178C6;
+  /* Latar blok kode sama dengan latar halaman, jadi garis tepinya yang membedakan. */
+  --ft-code-border: #3178C6;
 }
 
 /* Judul seperti landing. */
@@ -43,9 +76,9 @@ h1, h2, h3 {
   letter-spacing: -0.02em;
 }
 
-/* Tautan dan tanda halaman aktif: biru, dengan garis bawah supaya tidak hanya bergantung pada warna. */
+/* Tautan (biru, kuning di tema gelap) dan tanda halaman aktif (biru), dengan garis bawah supaya tidak hanya bergantung pada warna. */
 .sl-markdown-content a:not(:where(.not-content *)) {
-  color: #3178C6;
+  color: var(--sl-color-text-accent);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -54,15 +87,15 @@ h1, h2, h3 {
   color: #FFFFFF;
 }
 .site-title {
-  color: #3178C6;
+  color: var(--sl-color-text-accent);
   font-weight: 800;
 }
 
-/* Kode sebaris: putih dengan garis tepi. */
+/* Kode sebaris: sewarna latar, dengan garis tepi. */
 .sl-markdown-content :not(pre) > code {
-  background-color: #FFFFFF;
-  border: 1px solid #1E2A3A;
-  color: #1E2A3A;
+  background-color: var(--sl-color-bg);
+  border: 1px solid var(--sl-color-hairline);
+  color: var(--sl-color-text);
 }
 
 /* Lencana "Segera hadir" di sidebar dan judul: kuning dengan teks biru tua. */
@@ -72,10 +105,10 @@ h1, h2, h3 {
   color: #1E2A3A;
 }
 
-/* Kotak catatan (aside): garis tepi biru tua, latar putih. */
+/* Kotak catatan (aside): garis tepi, latar sewarna halaman. */
 .starlight-aside {
-  background-color: #FFFFFF;
-  border: 2px solid #1E2A3A;
+  background-color: var(--sl-color-bg);
+  border: 2px solid var(--sl-color-hairline);
   border-inline-start-width: 8px;
 }
 .starlight-aside--caution {
@@ -87,7 +120,7 @@ h1, h2, h3 {
 }
 .starlight-aside__title,
 .starlight-aside__content {
-  color: #1E2A3A;
+  color: var(--sl-color-text);
 }
 
 /* Label "Sejak versi". */
@@ -103,15 +136,18 @@ h1, h2, h3 {
 
 /* Tabel: garis tepi tegas, tanpa warna selang-seling. */
 .sl-markdown-content table {
-  border: 2px solid #1E2A3A;
+  border: 2px solid var(--sl-color-hairline);
 }
 .sl-markdown-content th {
   background-color: #1E2A3A;
   color: #FFFFFF;
 }
 .sl-markdown-content :is(th, td) {
-  border: 1px solid #1E2A3A;
+  border: 1px solid var(--sl-color-hairline);
+}
+:root[data-theme='dark'] .sl-markdown-content th {
+  background-color: #3178C6;
 }
 .sl-markdown-content tr:nth-child(2n) {
-  background-color: #FFFFFF;
+  background-color: var(--sl-color-bg);
 }
