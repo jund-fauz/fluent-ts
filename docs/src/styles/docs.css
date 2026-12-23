@@ -1,0 +1,117 @@
+@layer base, starlight, theme, components, utilities;
+@import '@astrojs/starlight-tailwind';
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/*
+ * Palet A, sama dengan landing: biru TypeScript #3178C6, biru tua #1E2A3A, kuning JavaScript
+ * #F7DF1E (teks di atasnya #1E2A3A), putih. Rata, tanpa gradasi, opacity, atau bayangan.
+ * Situs ini hanya punya tema terang.
+ */
+:root,
+:root[data-theme='light'] {
+  --sl-font: var(--font-hanken), 'Segoe UI', Roboto, sans-serif;
+  --sl-color-white: #1E2A3A;
+  --sl-color-gray-1: #1E2A3A;
+  --sl-color-gray-2: #1E2A3A;
+  --sl-color-gray-3: #1E2A3A;
+  --sl-color-gray-4: #1E2A3A;
+  --sl-color-gray-5: #1E2A3A;
+  --sl-color-gray-6: #FFFFFF;
+  --sl-color-gray-7: #FFFFFF;
+  --sl-color-black: #FFFFFF;
+  --sl-color-accent-low: #FFFFFF;
+  --sl-color-accent: #3178C6;
+  --sl-color-accent-high: #1E2A3A;
+  --sl-color-text: #1E2A3A;
+  --sl-color-text-accent: #3178C6;
+  --sl-color-bg: #FFFFFF;
+  --sl-color-bg-nav: #FFFFFF;
+  --sl-color-bg-sidebar: #FFFFFF;
+  --sl-color-bg-inline-code: #FFFFFF;
+  --sl-color-hairline: #1E2A3A;
+  --sl-color-hairline-light: #1E2A3A;
+  --sl-color-hairline-shade: #1E2A3A;
+  --sl-shadow-sm: none;
+  --sl-shadow-md: none;
+  --sl-shadow-lg: none;
+}
+
+/* Judul seperti landing. */
+h1, h2, h3 {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* Tautan dan tanda halaman aktif: biru, dengan garis bawah supaya tidak hanya bergantung pada warna. */
+.sl-markdown-content a:not(:where(.not-content *)) {
+  color: #3178C6;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sidebar-content a[aria-current='page'] {
+  background-color: #3178C6;
+  color: #FFFFFF;
+}
+.site-title {
+  color: #3178C6;
+  font-weight: 800;
+}
+
+/* Kode sebaris: putih dengan garis tepi. */
+.sl-markdown-content :not(pre) > code {
+  background-color: #FFFFFF;
+  border: 1px solid #1E2A3A;
+  color: #1E2A3A;
+}
+
+/* Lencana "Segera hadir" di sidebar dan judul: kuning dengan teks biru tua. */
+.sl-badge {
+  background-color: #F7DF1E;
+  border: 1px solid #1E2A3A;
+  color: #1E2A3A;
+}
+
+/* Kotak catatan (aside): garis tepi biru tua, latar putih. */
+.starlight-aside {
+  background-color: #FFFFFF;
+  border: 2px solid #1E2A3A;
+  border-inline-start-width: 8px;
+}
+.starlight-aside--caution {
+  border-inline-start-color: #F7DF1E;
+}
+.starlight-aside--note,
+.starlight-aside--tip {
+  border-inline-start-color: #3178C6;
+}
+.starlight-aside__title,
+.starlight-aside__content {
+  color: #1E2A3A;
+}
+
+/* Label "Sejak versi". */
+.since {
+  display: inline-block;
+  margin: 0 0 1rem;
+  padding: 0.125rem 0.625rem;
+  background-color: #3178C6;
+  color: #FFFFFF;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* Tabel: garis tepi tegas, tanpa warna selang-seling. */
+.sl-markdown-content table {
+  border: 2px solid #1E2A3A;
+}
+.sl-markdown-content th {
+  background-color: #1E2A3A;
+  color: #FFFFFF;
+}
+.sl-markdown-content :is(th, td) {
+  border: 1px solid #1E2A3A;
+}
+.sl-markdown-content tr:nth-child(2n) {
+  background-color: #FFFFFF;
+}

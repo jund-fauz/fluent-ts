@@ -1,0 +1,11 @@
+---
+import { phaseVersion } from '../versions';
+
+interface Props { phase: number; lang: 'id' | 'en' }
+const { phase, lang } = Astro.props;
+const version = phaseVersion[phase] ?? null;
+const text = lang === 'id'
+  ? (version ? `Sejak versi ${version}` : `Sejak fase ${phase} (belum dirilis)`)
+  : (version ? `Since version ${version}` : `Since phase ${phase} (not released yet)`);
+---
+<p class="since">{text}</p>

@@ -1,0 +1,56 @@
+@import 'tailwindcss';
+
+/*
+ * Palet A: biru TypeScript, biru tua, kuning JavaScript, dan putih.
+ * Palet bawaan Tailwind dihapus, jadi warna lain tidak bisa dipakai.
+ * Jangan pakai turunan (opacity, gradasi, bayangan).
+ */
+@theme {
+  --color-*: initial;
+  --color-primary: #3178C6;
+  --color-secondary: #1E2A3A;
+  --color-accent: #F7DF1E;
+  --color-white: #FFFFFF;
+  --font-sans: var(--font-hanken);
+  --font-mono: ui-monospace, 'Cascadia Code', Consolas, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    scroll-behavior: smooth;
+    scroll-padding-top: 1.5rem;
+    -webkit-tap-highlight-color: var(--color-accent);
+  }
+  body {
+    background: var(--color-white);
+    color: var(--color-secondary);
+    overflow-x: clip;
+  }
+  h1, h2, h3 {
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-secondary);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+  /* Di atas latar putih, fokus kuning tidak terlihat: pakai biru. */
+  .on-light :focus-visible {
+    outline-color: var(--color-primary);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, ::before, ::after { transition: none !important; }
+  }
+}
+
+@utility band {
+  padding-inline: max(1.25rem, calc((100% - 72rem) / 2));
+}
