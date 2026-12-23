@@ -161,6 +161,7 @@ describe('field methods (moved from KArray)', () => {
         expect(items.sole('name', 'Cid').age).toBe(45)
         expect(() => items.sole('team', 'a')).toThrow()
         expect(() => items.sole('team', 'q')).toThrow()
+        expect(collect([{ id: 1 }, { id: 2 }]).firstWhere('id', 2)).toEqual({ id: 2 })
         expect(collect([5]).sole()).toBe(5)
         expect(items.sole((user: User) => user.age === 17).name).toBe('Bob')
     })
