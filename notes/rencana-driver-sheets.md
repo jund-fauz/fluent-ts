@@ -35,6 +35,10 @@ Status: rancangan, belum dikodekan. Keputusan final ditulis sebagai decision bar
 - **Opsi force** (permintaan pengguna 2026-12-23): kalau bentrok, commit ditolak secara default, tapi harus ada opsi untuk tetap menimpa. Usulan, nama belum disetujui: `{ force: true }` di `save`/`update`/`delete` dan di `DB.transaction(cb, { force: true })`, plus default per koneksi. Mode primary key tetap mencari baris lewat id. Mode nomor baris langsung menulis ke nomor itu.
 - **Dua mode identitas baris** (usulan pengguna 2026-12-23): lewat primary key (default) atau lewat nomor baris. Usulan: konstanta khusus di `static primaryKey`, nama belum disetujui (`ROW_NUMBER` / `SHEET_ROW` / `ROW`). Mode nomor baris memakai default hapus `'clear'`, isi baris dicek sebelum menulis, dan nomor baris model yang sudah dimuat disesuaikan setelah `'remove'`.
 - **Pilihan untuk `'clear'`:** kosongkan baris, atau hapus baris lalu benerin formula baris di bawahnya. Formula baris yang dihapus ditulis ulang apa adanya ke posisi yang sama. Kalau ada formula lain yang menunjuk baris itu, jatuh ke `'clear'`.
+- **Cache header** (permintaan pengguna 2026-12-23):
+  - header dan peta kolom formula per tab disimpan di cache koneksi, dengan masa berlaku yang bisa diatur dan bisa di-`refresh()` manual;
+  - usulan: setiap penulisan ikut membaca baris header dalam request pengecekan yang sama, jadi penulisan tidak pernah memakai peta kolom yang basi;
+  - nama API dan default masa berlakunya belum disetujui.
 - **Cara mengenali formula antarbaris:**
   - baca dengan `valueRenderOption=FORMULA`;
   - urai referensi sel, lalu bandingkan nomor barisnya dengan baris sel itu sendiri;
