@@ -1,0 +1,87 @@
+---
+title: Transaksi
+description: transaction(fn), transaksi bersarang dengan savepoint, percobaan ulang saat deadlock, dan transaksi manual.
+---
+import Since from '../../../components/Since.astro'
+
+<Since phase={0} lang="id" />
+
+## `transaction(fn)`
+
+```ts
+await DB.transaction(async () => {
+    await DB.table("accounts").where("id", 1).decrement("balance", 10)
+    await DB.table("accounts").where("id", 2).increment("balance", 10)
+})
+```
+
+`transaction(fn)` melakukan `COMMIT` kalau `fn` selesai, dan `ROLLBACK` kalau `fn` melempar error (error itu dilempar ulang). Hasil `fn` dikembalikan. `fn` menerima koneksinya sebagai argumen:
+
+```ts
+const total = await DB.transaction(async connection => {
+    await connection.table("orders").insert({ user_id: 1 })
+
+    return await connection.table("orders").count()
+})
+```
+
+Transaksi hanya mencakup query yang dibuat **di dalam** `fn` (lewat async context). Request yang berjalan bersamaan pada satu koneksi tidak pernah berbagi transaksi. Model dan query builder di dalam `fn` otomatis ikut transaksinya, tidak perlu diteruskan.
+
+## Transaksi bersarang
+
+`transaction` di dalam `transaction` memakai savepoint (`SAVEPOINT trans2`, dan seterusnya):
+
+```ts
+await DB.transaction(async () => {
+    await DB.table("logs").insert({ message: "mulai" })
+
+    try {
+        await DB.transaction(async () => {
+            await DB.table("logs").insert({ message: "bagian opsional" })
+            throw new Error("gagal")
+        })
+    } catch {
+        // hanya "bagian opsional" yang dibatalkan (ROLLBACK TO SAVEPOINT)
+    }
+
+    await DB.table("logs").insert({ message: "selesai" })
+})
+```
+
+Kalau transaksi dalam melempar error, hanya savepoint-nya yang dibatalkan, lalu errornya dilempar ulang. Transaksi luar tetap jalan kalau error itu ditangkap.
+
+## Percobaan ulang saat deadlock
+
+Argumen kedua adalah jumlah percobaan (default `1`):
+
+```ts
+await DB.transaction(async () => {
+    // ...
+}, 3)
+```
+
+Transaksi paling luar diulang hanya kalau errornya adalah error konkurensi, yaitu deadlock, "database is locked", "could not serialize access", dan pesan sejenis yang dikenal Laravel. Error lain langsung dilempar.
+
+## Transaksi manual
+
+```ts
+await DB.beginTransaction()
+
+try {
+    await DB.table("accounts").where("id", 1).decrement("balance", 10)
+    await DB.commit()
+} catch (error) {
+    await DB.rollBack()
+    throw error
+}
+```
+
+`transactionLevel()` memberi kedalaman saat ini (0 kalau tidak ada transaksi). `rollBack(toLevel)` kembali ke level tertentu, dan tanpa argumen membatalkan transaksi terdalam.
+
+:::caution[Beda dari Laravel]
+`transaction(fn)` hanya mencakup query di dalam `fn`. `beginTransaction()` tidak punya callback yang bisa dijadikan batas, jadi mencakup **semua** query pada koneksi itu sampai `commit()` atau `rollBack()`, seperti di Laravel. Di server dengan banyak request bersamaan, pilih `transaction(fn)`.
+:::
+
+## Model
+
+`saveOrFail()` dan `updateOrFail()` pada model menjalankan `save` di dalam transaksi, dan `firstOrCreate` memakai savepoint kalau sudah berada di dalam transaksi. Lihat [Memulai dengan model](/docs/eloquent-getting-started/).

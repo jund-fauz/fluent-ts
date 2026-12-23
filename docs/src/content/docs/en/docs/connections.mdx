@@ -1,0 +1,118 @@
+---
+title: Connections and DB
+description: Registering connections, using several named connections, raw queries and the query log.
+---
+import Since from '../../../../components/Since.astro'
+
+<Since phase={0} lang="en" />
+
+`DB` is the counterpart of Laravel's `DB` facade: the home of every named connection, with shortcuts to the default one.
+
+## Registering connections
+
+```ts
+import { DB } from "fluent-ts"
+import { BunDriver } from "fluent-ts/bun"
+
+// The first connection is named "default".
+DB.addConnection(new BunDriver("postgres://user:pass@host/db"))
+
+// More connections, by name, with options.
+DB.addConnection(new BunDriver("mariadb://user:pass@host/db"), "mariadb", { returnPlainObject: true })
+
+DB.connection("mariadb").table("users").get()
+DB.setDefaultConnection("mariadb")
+```
+
+`addConnection(driver, name = "default", options = {})` returns a `Connection`. Different from Laravel: a connection is made from a driver instance, not a config array.
+
+`BunDriver` reads the dialect from the URL scheme:
+
+| Scheme | Dialect |
+|---|---|
+| `sqlite://` | `sqlite` |
+| `mariadb://` | `mariadb` |
+| `mysql://` | `mysql` (uses the MariaDB grammar, not official) |
+| `postgres://` | `pgsql` |
+
+The second `BunDriver` argument is `Bun.sql` options, plus `dialect` to override the dialect read from the URL (for example a MySQL server behind a `mariadb://` URL). For PostgreSQL, `BunDriver` turns off cached prepared statements unless you set `prepare` yourself, because with them `Bun.sql` stores strings sent to `json`/`jsonb` columns as JSON strings.
+
+### Connection options
+
+| Option | Default | Effect |
+|---|---|---|
+| `returnPlainObject` | `false` | `true` returns plain arrays and objects instead of `KArray` and `KObject` (see [Collections](/en/docs/collections/)). A single query can override it with `options()` |
+
+## Managing connections
+
+```ts
+DB.getDefaultConnection()   // "default"
+DB.getConnections()         // every Connection
+await DB.purge("mariadb")   // closes the connection and forgets it
+```
+
+`DB.connection(name?)` throws an `Error` when the connection is not registered: `Database connection [name] not configured.` A model can use a specific connection with `static override connection = "mariadb"`, and a single query with `User.on("mariadb")`.
+
+## Raw queries
+
+SQL is written with `?` placeholders on every dialect. For PostgreSQL, fluent-ts turns them into `$1`, `$2` before sending.
+
+```ts
+const rows = await DB.select("select * from users where votes > ?", [100])
+const one = await DB.selectOne("select * from users where id = ?", [1])  // a row or null
+
+await DB.insert("insert into users (name) values (?)", ["Ana"])          // true
+const updated = await DB.update("update users set votes = ? where id = ?", [1, 1])  // affected rows
+const deleted = await DB.delete("delete from users where votes = ?", [0])           // affected rows
+
+await DB.statement("create table t (id integer)")
+await DB.affectingStatement("update users set votes = 0")  // affected rows
+await DB.unprepared("pragma journal_mode = wal")           // no bindings, no prepared statement
+```
+
+Bindings are prepared like Laravel: dates (`Date`, Temporal) are written in the grammar's date format, and booleans become `1`/`0` except on PostgreSQL.
+
+`DB.raw(value)` makes an `Expression`, a piece of SQL that is not quoted:
+
+```ts
+const rows = await DB.table("users").select(DB.raw("count(*) as total")).get()
+```
+
+:::caution[Careful with raw SQL]
+The content of `DB.raw` and the `*Raw` methods goes into the SQL as it is. Never put user input in it; send it through bindings.
+:::
+
+## Query log
+
+```ts
+DB.listen(query => console.log(query.sql, query.bindings, query.time))
+
+DB.enableQueryLog()
+await DB.table("users").get()
+const log = DB.getQueryLog()   // QueryExecuted[]
+DB.flushQueryLog()
+DB.disableQueryLog()
+```
+
+Each `QueryExecuted` has `sql`, `bindings`, `time` (milliseconds), `connectionName` and `connection`. `listen` is called for every query, also when the log is off.
+
+## Errors
+
+A driver error is wrapped in a `QueryException`, which keeps `connectionName`, `sql`, `bindings` and `cause`. Its message includes the SQL with bindings filled in, like Laravel. A unique index or primary key violation becomes a `UniqueConstraintViolationException` (a subclass of `QueryException`), recognised per dialect.
+
+## Your own driver
+
+`Driver` is a small interface. The core never imports a specific driver, so other runtimes can add their own:
+
+```ts
+import type { Driver } from "fluent-ts"
+
+declare const driver: Driver
+// dialect: "sqlite" | "mariadb" | "mysql" | "pgsql"
+// run(sql, bindings): Promise<{ rows, affectedRows, lastInsertId }>
+// unprepared(sql): Promise<void>
+// reserve(): a session pinned to one physical connection, for transactions
+// close(): Promise<void>
+```
+
+Only `BunDriver` exists so far. See [Status and support limits](/en/docs/status/).

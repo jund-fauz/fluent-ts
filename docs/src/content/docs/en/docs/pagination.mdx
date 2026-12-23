@@ -1,0 +1,103 @@
+---
+title: Pagination
+description: paginate, simplePaginate and cursorPaginate, with the same JSON shape as Laravel.
+---
+import Since from '../../../../components/Since.astro'
+
+<Since phase={1} lang="en" />
+
+Three kinds of pagination, the same as Laravel and with the same JSON shape: `paginate` (knows the total and the last page), `simplePaginate` (only knows whether there is a next page) and `cursorPaginate` (cursor based, no `offset`). All three exist on the query builder and on models.
+
+## paginate
+
+```ts
+const page = await User.where("name", "like", "J%").orderBy("id").paginate(15)
+
+page.items()          // model di halaman ini
+page.total()          // jumlah seluruhnya
+page.currentPage()    // 1
+page.lastPage()
+page.hasMorePages()
+page.nextPageUrl()    // string | null
+page.previousPageUrl()
+page.firstItem()      // nomor urut item pertama, atau null
+page.lastItem()
+
+JSON.stringify(page)  // sama dengan paginator Laravel
+```
+
+The full signature is `paginate(perPage = 15, columns = ["*"], pageName = "page", page?, total?)`. `perPage` may be a function that receives the total. `total` may be a number or a function, so the total count can be skipped or computed yourself. On a model, the default `perPage` is the model's `static perPage` (15).
+
+The JSON shape (example: page 2 of 3, 40 rows, `path` `https://example.com/users`):
+
+```json
+{
+  "current_page": 2,
+  "data": [{ "id": 16 }, { "id": 17 }],
+  "first_page_url": "https://example.com/users?page=1",
+  "from": 16,
+  "last_page": 3,
+  "last_page_url": "https://example.com/users?page=3",
+  "links": [
+    { "url": "https://example.com/users?page=1", "label": "&laquo; Previous", "active": false },
+    { "url": "https://example.com/users?page=1", "label": "1", "active": false },
+    { "url": "https://example.com/users?page=2", "label": "2", "active": true },
+    { "url": "https://example.com/users?page=3", "label": "3", "active": false },
+    { "url": "https://example.com/users?page=3", "label": "Next &raquo;", "active": false }
+  ],
+  "next_page_url": "https://example.com/users?page=3",
+  "path": "https://example.com/users",
+  "per_page": 15,
+  "prev_page_url": "https://example.com/users?page=1",
+  "to": 17,
+  "total": 40
+}
+```
+
+## simplePaginate
+
+```ts
+const page = await User.orderBy("id").simplePaginate(15)
+
+page.hasMorePages()
+page.nextPageUrl()
+page.toArray()   // current_page, current_page_url, data, first_page_url, from, next_page_url, path, per_page, prev_page_url, to
+```
+
+`simplePaginate` fetches `perPage + 1` rows to know whether a next page exists, and does not run a `count`.
+
+## cursorPaginate
+
+```ts
+const page = await User.orderBy("id").cursorPaginate(15)
+
+page.items()
+page.nextCursor()?.encode()   // string untuk dikirim ke klien, atau undefined
+page.hasMorePages()
+
+// Halaman berikutnya: kursor dari request sebelumnya.
+const next = await User.orderBy("id").cursorPaginate(15, ["*"], "cursor", request.query.cursor)
+```
+
+`cursorPaginate` needs an `orderBy`, and only supports ordering by column name. The cursor holds the order columns' values of the last (or first) row of the page, encoded as base64url. Its JSON has `data`, `path`, `per_page`, `next_cursor`, `next_page_url`, `prev_cursor` and `prev_page_url`.
+
+## The current page and URL
+
+fluent-ts is not tied to an HTTP framework, so the current page, path and cursor are not read from a request. Register resolvers once when the app starts (the counterpart of Laravel's `Paginator::currentPageResolver`). Without them, the page is 1 and the path is `/`.
+
+```ts
+import { AbstractPaginator } from "fluent-ts"
+
+AbstractPaginator.currentPathResolver(() => "https://example.com/users")
+AbstractPaginator.currentPageResolver(pageName => Number(new URL(currentUrl).searchParams.get(pageName)) || 1)
+AbstractPaginator.currentCursorResolver(cursorName => new URL(currentUrl).searchParams.get(cursorName))
+
+// Atau per paginator:
+page.withPath("/members").appends({ sort: "name" }).fragment("list")
+```
+
+`appends(key, value)` adds query string parameters to every URL, `fragment(...)` adds a `#fragment`, and `through(fn)` transforms each item (Laravel's `through`). `getCollection()` and `items()` return the items of this page.
+
+:::caution[Differences from Laravel]
+The link labels in `links` use Laravel's English text (`&laquo; Previous`, `Next &raquo;`) and are not translated. The current page, path and cursor come from resolvers, not from an HTTP request.
+:::

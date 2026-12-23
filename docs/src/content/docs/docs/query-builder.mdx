@@ -1,0 +1,251 @@
+---
+title: Query Builder
+description: Select, where, join, agregat, chunk, insert, upsert, update, delete, dan lock dengan padanan Laravel.
+---
+import Since from '../../../components/Since.astro'
+
+<Since phase={1} lang="id" />
+
+`DB.table()` membuat query builder yang mengembalikan baris sebagai objek biasa. Nama method, argumen, default, dan hasilnya mengikuti query builder Laravel. Semua contoh di halaman ini berlaku juga untuk model (`User.where(...)`), yang mengembalikan model, lihat [Memulai dengan model](/docs/eloquent-getting-started/).
+
+## Mengambil data
+
+```ts
+import { DB } from "fluent-ts"
+
+const users = await DB.table("users").get()          // KArray<Row>
+const first = await DB.table("users").first()        // Row | null
+const one = await DB.table("users").find(1)          // where id = 1 (kolom "id")
+const name = await DB.table("users").where("id", 1).value("name")
+const emails = await DB.table("users").pluck("email")        // KArray
+const byId = await DB.table("users").pluck("email", "id")    // KObject keyed by id
+
+await DB.table("users").firstOrFail()   // RecordNotFoundException
+await DB.table("users").where("email", "x").sole()   // tepat satu baris, atau RecordsNotFoundException / MultipleRecordsFoundException
+await DB.table("users").where("votes", ">", 100).exists()   // boolean
+await DB.table("users").doesntExist()
+```
+
+`get()` mengembalikan `KArray` (lihat [Collection](/docs/collections/)), atau array biasa kalau `returnPlainObject` menyala. `find(id)` selalu memakai kolom `id`.
+
+## Select
+
+```ts
+DB.table("users").select("id", "name")
+DB.table("users").select("name as full_name")
+DB.table("users").addSelect("votes")
+DB.table("users").distinct().select("team")
+DB.table("users").selectRaw("count(*) as total")
+DB.table("users").select(DB.raw("count(*) as total"))
+DB.table("users").fromTable("users as u")   // nama method `from` dipakai properti
+```
+
+:::caution[Beda dari Laravel]
+Method `from` Laravel bernama `fromTable` di sini, karena `from` sudah menjadi properti builder.
+:::
+
+## Where
+
+```ts
+const users = await DB.table("users")
+    .select("id", "name")
+    .where("votes", ">", 100)
+    .orWhere(query => query.where("name", "Ana").whereNotNull("email"))
+    .whereIn("team", ["red", "blue"])
+    .orderBy("name")
+    .get()
+```
+
+SQL di SQLite untuk dua klausa pertama:
+
+```sql
+select "id", "name" from "users" where "votes" > ? or ("name" = ? and "email" is not null)
+```
+
+`where(kolom, operatorAtauNilai, nilai)` bekerja seperti Laravel: dengan dua argumen, argumen kedua adalah nilai (`=`). Dengan tiga argumen, argumen kedua yang bukan operator dikenal dianggap nilai dan argumen ketiga diabaikan. Operator tidak peka huruf besar/kecil. `where("a", ">", null)` melempar `Illegal operator and value combination.` dan `where("a", "!=", null)` menjadi `is not null`.
+
+```ts
+DB.table("users").where({ status: "active", team: "red" })            // objek
+DB.table("users").where([["status", "active"], ["votes", ">", 5]])    // daftar
+DB.table("users").where("votes", ">", query => query.selectRaw("avg(votes)").fromTable("users"))  // subquery
+DB.table("users").whereNot(query => query.where("a", 1))             // not ("a" = ?)
+DB.table("users").whereIn("id", query => query.select("user_id").fromTable("posts"))
+```
+
+Method where lainnya, semuanya punya padanan `or...`:
+
+```ts
+.whereNull("deleted_at")  .whereNotNull(["a", "b"])
+.whereBetween("votes", [1, 100])  .whereNotBetween("votes", [1, 100])
+.whereBetweenColumns("votes", ["min", "max"])
+.whereColumn("updated_at", ">", "created_at")
+.whereLike("name", "%ana%")  .whereNotLike("name", "%ana%")   // argumen ketiga: caseSensitive
+.whereDate("created_at", "2026-12-20")  .whereTime(...)  .whereDay(...)  .whereMonth(...)  .whereYear(...)
+.whereExists(query => query.select("id").fromTable("posts").whereColumn("posts.user_id", "users.id"))
+.whereAny(["name", "email"], "like", "%x%")   // (name like ? or email like ?)
+.whereAll([...], ...)  .whereNone([...], ...)
+.whereRaw("votes > ?", [10])
+```
+
+### JSON dan teks penuh
+
+```ts
+DB.table("users").where("options.theme", "dark")           // path JSON dengan titik
+DB.table("users").whereJsonContains("options.tags", "a")
+DB.table("users").whereJsonLength("options.tags", ">", 1)
+DB.table("posts").whereFullText("body", "database", { mode: "natural" })
+```
+
+Path JSON memakai `.`, bukan `->` seperti Laravel. Di SQLite `where("options.theme", "dark")` menjadi `json_extract("options", '$."theme"') = ?`, di PostgreSQL `"options"->>'theme' = ?`. `whereJsonContains` dan `whereFullText` tidak ada di SQLite (melempar error). `whereFullText` punya opsi `mode`, `expanded` (MariaDB), dan `language` (PostgreSQL).
+
+## Join
+
+```ts
+DB.table("users")
+    .join("posts", "users.id", "=", "posts.user_id")
+    .select("users.*", "posts.title")
+
+DB.table("users").leftJoin("posts", "users.id", "posts.user_id")   // operator "=" bisa dilewati
+DB.table("users").rightJoin(...)  .crossJoin("sizes")
+
+DB.table("users").join("contacts", join => join
+    .on("users.id", "=", "contacts.user_id")
+    .orOn("users.email", "=", "contacts.email"))
+
+DB.table("users").joinSub(DB.table("posts").select("user_id").where("published", 1), "p", "users.id", "p.user_id")
+DB.table("users").joinLateral(query => query.fromTable("posts").whereColumn("posts.user_id", "users.id").limit(1), "p")
+```
+
+`joinLateral` dan `leftJoinLateral` hanya didukung PostgreSQL (dan MySQL 8.0.14+); di SQLite dan MariaDB melempar error. Ada juga `joinWhere`, `leftJoinWhere`, `rightJoinWhere`, `leftJoinSub`, dan `rightJoinSub`.
+
+## Pengelompokan, urutan, batas
+
+```ts
+DB.table("orders").select("status").selectRaw("count(*) as total").groupBy("status").having("total", ">", 5)
+DB.table("orders").groupBy("team").havingRaw("count(*) > ?", [2])
+DB.table("users").orderBy("name").orderByDesc("votes")
+DB.table("posts").latest()          // order by created_at desc
+DB.table("posts").oldest("id")      // order by id asc
+DB.table("users").inRandomOrder()   // RANDOM() / RAND()
+DB.table("users").orderBy("a").reorder("b", "desc")
+DB.table("users").limit(10).offset(20)    // juga take() dan skip()
+DB.table("users").forPage(3, 10)          // limit 10 offset 20
+```
+
+Juga ada `havingNull`, `havingNotNull`, `havingBetween`, `orderByRaw`, `groupByRaw`, `forPageBeforeId`, dan `forPageAfterId`.
+
+## Union dan subquery
+
+```ts
+const first = DB.table("a").select("id")
+const ids = await DB.table("b").select("id").union(first).orderBy("id").limit(5).get()   // unionAll() juga ada
+
+DB.table("users").selectSub(query => query.fromTable("posts").selectRaw("count(*)"), "posts_count")
+DB.table("users").fromSub(DB.table("users").where("votes", ">", 1), "u")
+```
+
+## Kondisional
+
+```ts
+DB.table("users")
+    .when(role, (query, value) => query.where("role", value))      // hanya jika role truthy
+    .unless(showAll, query => query.where("active", 1))
+    .tap(query => console.log(query.toSql()))
+```
+
+## Agregat
+
+```ts
+await DB.table("users").count()           // number
+await DB.table("users").max("votes")
+await DB.table("users").min("votes")
+await DB.table("users").sum("votes")
+await DB.table("users").avg("votes")      // juga average()
+```
+
+:::note[Tipe hasil]
+`count()` selalu mengembalikan `number`. `sum()` mengembalikan `0` kalau tidak ada baris. `sum`, `avg`, `min`, dan `max` selebihnya mengembalikan nilai dari driver apa adanya (`unknown`): desimal dan `bigint` bisa berupa string, misalnya di PostgreSQL lewat `Bun.sql`.
+:::
+
+## Data besar
+
+```ts
+await DB.table("users").orderBy("id").chunk(100, async (rows, page) => {
+    // return false untuk berhenti
+})
+await DB.table("users").chunkById(100, rows => { /* ... */ })      // juga chunkByIdDesc
+await DB.table("users").orderBy("id").each(row => { /* ... */ })   // juga eachById
+
+for await (const row of DB.table("users").orderBy("id").lazy(500)) { /* ... */ }
+for await (const row of DB.table("users").lazyById(500)) { /* ... */ }   // juga lazyByIdDesc
+for await (const row of DB.table("users").cursor()) { /* ... */ }
+```
+
+:::caution[Beda dari Laravel]
+`lazy`, `lazyById`, dan `cursor` adalah async generator (`for await`), bukan `LazyCollection`. `cursor()` menjalankan satu query dan memuat semua baris, jadi tidak menghemat memori (driver belum streaming): pakai `lazy()` atau `chunk()`. `chunk` dan `lazy` butuh `orderBy`, seperti Laravel.
+:::
+
+## Insert, update, delete
+
+```ts
+await DB.table("users").insert({ name: "Ana", email: "ana@example.com" })
+await DB.table("users").insert([{ name: "A", email: "a" }, { name: "B", email: "b" }])   // satu statement
+const id = await DB.table("users").insertGetId({ name: "Ana" })
+await DB.table("users").insertOrIgnore({ email: "ana@example.com" })       // jumlah baris yang masuk
+await DB.table("users").insertUsing(["name"], DB.table("old_users").select("name"))
+
+await DB.table("users").upsert(
+    [{ email: "ana@example.com", name: "Ana" }],
+    ["email"],        // kolom unik
+    ["name"],         // kolom yang diperbarui
+)
+
+const affected = await DB.table("users").where("id", 1).update({ votes: 1 })
+await DB.table("users").updateOrInsert({ email: "ana@example.com" }, { votes: 1 })
+await DB.table("users").where("id", 1).increment("votes", 5)     // juga decrement, incrementEach, decrementEach
+
+await DB.table("users").where("votes", 0).delete()
+await DB.table("users").delete(1)      // where users.id = 1
+await DB.table("users").truncate()
+```
+
+Kolom tiap baris di `insert` diurutkan menurut nama, seperti Laravel (`insert into "users" ("email", "name") values (?, ?)`). `insertGetId` memakai `RETURNING "id"` di PostgreSQL dan id terakhir dari driver di database lain. `upsert` memakai `on conflict ... do update` (SQLite, PostgreSQL) atau `on duplicate key update` (MariaDB); di MariaDB/MySQL baris yang diperbarui dihitung dua kali. Di PostgreSQL lewat `Bun.sql`, `lastInsertRowid` selalu kosong, jadi pakai `insertGetId`.
+
+## Lock
+
+```ts
+await DB.table("users").where("id", 1).lockForUpdate().first()   // for update
+await DB.table("users").where("id", 1).sharedLock().first()      // for share (pg) / lock in share mode (MariaDB)
+```
+
+SQLite tidak punya row lock, jadi kedua method itu tidak menambah apa pun. PostgreSQL menolak lock bersama agregat (`sharedLock().count()` gagal): pakai `get()`.
+
+## Melihat SQL
+
+```ts
+DB.table("users").where("name", "like", "J%").toSql()
+// select * from "users" where "name" like ?
+DB.table("users").where("name", "like", "J%").toRawSql()
+// select * from "users" where "name" like 'J%'
+DB.table("users").where("id", 1).dump()      // mencetak SQL dan binding, mengembalikan builder
+DB.table("users").where("id", 1).dd()        // mencetak lalu mengakhiri proses
+```
+
+`toSql()` selalu memakai placeholder `?`, juga di PostgreSQL (placeholder `$1` baru dibuat saat dikirim). `toRawSql()` mengisi binding. `dumpRawSql()` dan `ddRawSql()` ada juga.
+
+## SQL per dialect
+
+Builder yang sama menghasilkan SQL berbeda per dialect. Contoh `where("name", "like", "J%").where("votes", ">", 10).orderByDesc("votes").limit(5)` pada tabel `users`:
+
+```sql
+-- SQLite
+select * from "users" where "name" like ? and "votes" > ? order by "votes" desc limit 5
+-- MariaDB
+select * from `users` where `name` like ? and `votes` > ? order by `votes` desc limit 5
+-- PostgreSQL (dikirim; "::text" membuat like dibandingkan sebagai teks)
+select * from "users" where "name"::text like $1 and "votes" > $2 order by "votes" desc limit 5
+```
+
+:::caution[Beda perilaku antar database]
+`LIKE` di PostgreSQL membedakan huruf besar/kecil, di SQLite dan MariaDB umumnya tidak (tergantung collation). `whereLike` punya argumen `caseSensitive` untuk menentukannya.
+:::
