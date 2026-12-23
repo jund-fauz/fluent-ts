@@ -74,6 +74,10 @@ Selesai 2026-12-20, lihat [0017](decisions/0017-cast-accessor-serialisasi-fase-3
 - [ ] `Models`: `load`, `loadMissing`, `loadCount`, dan kawan-kawan menunggu relasi (fase 5). `unique` dan `except` per primary key **tidak dibuat** karena bentrok dengan `KArray` (menunggu keputusan pengguna, lihat 0020).
 - [x] `get()` mengembalikan koleksi: **diputuskan `KArray` dari j-kompact**, hasil berkunci `KObject`, opsi `returnPlainObject` ([0011](decisions/0011-collection-karray.md)). Method `Collection` Laravel di atas tidak dibuat ulang; method khusus koleksi model masih perlu diputuskan tempatnya.
 
+## Fase 4b: Driver Google Sheets
+
+Disisipkan sebelum fase 5 karena driver MariaDB dan PostgreSQL sudah siap (keputusan pengguna 2026-12-23). Olah data dan CRUD lewat driver di fluent-ts; urusan tampilan (format, merge, warna) jadi library terpisah nanti. REST API lewat `fetch`, login service account (default), OAuth (access/refresh token), dan API key (hanya baca). Rincian desain menunggu decision baru (transaksi di level aplikasi, cara hapus baris yang punya formula).
+
 ## Fase 5: Relasi
 
 - [ ] `hasOne`, `hasMany`, `belongsTo`, `belongsToMany` (pivot, `withPivot`, `withTimestamps`, `as`, `using` pivot model, `wherePivot`).
@@ -113,6 +117,10 @@ Selesai 2026-12-20, lihat [0017](decisions/0017-cast-accessor-serialisasi-fase-3
 - [ ] `DB.listen`, log query, `whenQueryingForLongerThan`.
 - [ ] API Resource (`JsonResource`, `ResourceCollection`). Ini fitur Laravel di luar Eloquent; **❓ keputusan** apakah masuk lingkup.
 - [ ] Dokumentasi: tabel padanan "Eloquent → fluent-ts", termasuk semua titik ⚠.
+
+## Setelah semua fase: website dokumentasi
+
+Permintaan pengguna 2026-12-23: setelah semua fase selesai, buat website dokumentasi seperti laravel.com/docs. Stack-nya (generator situs, hosting) diusulkan dan disetujui pengguna dulu sebelum dibuat.
 
 ## Yang sengaja tidak disamakan
 
