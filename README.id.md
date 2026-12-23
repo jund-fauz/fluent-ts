@@ -39,7 +39,7 @@ const page = await User.where("name", "like", "J%").paginate(15)
 - [Query builder](#query-builder)
 - [Model](#model)
 - [Cast, accessor, dan serialisasi](#cast-accessor-dan-serialisasi)
-- [Koleksi: KArray dan KObject](#koleksi-karray-dan-kobject)
+- [Koleksi](#koleksi)
 - [Koleksi model: Models](#koleksi-model-models)
 - [Transaksi](#transaksi)
 - [CLI](#cli)
@@ -95,7 +95,7 @@ Opsi koneksi:
 
 | Opsi | Default | Efek |
 |---|---|---|
-| `returnPlainObject` | `false` | `true` mengembalikan array dan objek biasa, bukan `KArray` dan `KObject` (lihat [Koleksi](#koleksi-karray-dan-kobject)). Bisa ditimpa per query dengan `options()` |
+| `returnPlainObject` | `false` | `true` mengembalikan array dan objek biasa, bukan `Collection` dan `KObject` (lihat [Koleksi](#koleksi)). Bisa ditimpa per query dengan `options()` |
 
 ## Query builder
 
@@ -212,7 +212,7 @@ class Post extends Model {
         price: "decimal:2",             // "19.50"
         is_featured: "bool",
         options: "array",
-        tags: AsCollection,             // KArray, perubahan di tempat ikut tersimpan
+        tags: AsCollection,             // Collection, perubahan di tempat ikut tersimpan
         secret: "encrypted",            // payload Laravel, kunci dari APP_KEY
         status: Status,                 // enum TypeScript
     }
@@ -253,22 +253,60 @@ cek `instanceof`. Atribut tersembunyi dan terlihat bisa diubah per model: `makeV
 `post["options.theme"] = "dark"` atau `fill({ "options.theme": "dark" })` (`.` sebagai ganti `->` Laravel). Cast `hashed` memakai bcrypt
 (atau argon, `HASH_DRIVER`) lewat `Bun.password`, dengan format PHP.
 
-## Koleksi: KArray dan KObject
+## Koleksi
 
-Di tempat Laravel mengembalikan `Collection`, fluent-ts mengembalikan `KArray` dari
-[j-kompact](https://jsr.io/@jund-fauz/j-kompact): `get`, `all`, `find([...])`, `findMany`, `pluck`.
-`KArray` turunan `Array`, jadi `for...of`, spread, dan semua method array tetap jalan. Hasil berkunci
-(`pluck(column, key)`) berupa `KObject`. Satu baris tetap objek biasa.
+Di tempat Laravel mengembalikan `Illuminate\Support\Collection`, fluent-ts mengembalikan `Collection`:
+`DB.table(...).get()`, `pluck`, cast `collection`/`AsCollection`/`AsEncryptedCollection`, dan `collect()`.
+Query model mengembalikan turunannya, `Models` (lihat [Koleksi model](#koleksi-model-models)). `Collection`
+turunan `KArray` dari [j-kompact](https://jsr.io/@jund-fauz/j-kompact), yang turunan `Array`, jadi
+`for...of`, spread, semua method array, dan semua method `KArray` tetap jalan. Hasil berkunci
+(`pluck(column, key)`, `groupBy`, `keyBy`) berupa `KObject` j-kompact. Satu baris tetap objek biasa.
 
 ```ts
-const names = await User.pluck("name")             // KArray saat runtime
+import { collect, Collection } from "fluent-ts"   // atau dari "fluent-ts/array"
+
+const rows = await DB.table("orders").get()        // Collection<Row>
+rows.where("total", ">", 10).sortByDesc("total").pluck("customer")
+rows.where("status", "paid")                       // semua yang cocok, dibandingkan dengan ==
+rows.groupBy("status")                             // KObject berisi Collection
+rows.sum("total")                                  // 41.3
+rows.sum("total", { needPrecision: true })         // "41.3", string desimal yang pas
+rows.max("total")                                  // null kalau kosong
+collect([1, 2, 2, null]).unique()                  // Collection baru: [1, 2, null]
+
 const byId = await User.pluck("name", "id")        // KObject: byId[1], byId.get("1")
 JSON.stringify(byId)                               // '{"1":"Jundi"}'
 ```
 
-`KArray` bukan Collection Laravel: method dengan nama yang sama bisa bekerja berbeda (`where`, `sort`,
-`cut` yang berbasis indeks 1). Lihat README j-kompact. Untuk mendapatkan array dan objek biasa, isi
-`returnPlainObject` di koneksi, atau per query:
+Method yang membaca field setiap item menerima nama field, path bertitik (`"author.name"`), atau, untuk
+sebagian besar, callback `(value, index)`. Semuanya ada di `Collection`, bukan di `KArray`:
+
+- penyaringan: `where` (`(key)`, `(key, value)`, `(key, operator, value)`, atau callback), `whereStrict`,
+  `whereIn`, `whereInStrict`, `whereNotIn`, `whereNotInStrict`, `whereBetween`, `whereNotBetween`,
+  `whereNull`, `whereNotNull`, `filter()` tanpa callback (membuang item falsy), `unique(key?, strict?)`,
+  `duplicates(key?)`, `except(keys)`;
+- pencarian: `firstWhere`, `firstOrFail`, `sole`, `hasMany`, `hasSole`, `everyWhere`, `contains`,
+  `containsStrict`, `doesntContain`;
+- agregat: `sum`, `max`, `min`, `avg`/`average`, `median`, `mode`, `countBy`;
+- pengelompokan dan pengurutan: `pluck`, `groupBy`, `keyBy`, `partition`, `sortBy`, `sortByDesc`, `implode(key, glue)`.
+
+Method array murni (`chunk`, `take`, `skip`, `zip`, `flatten`, `pad`, `random`, ...) dan bentuk murni nilai
+(`avg()`, `median()`, `mode()`, `countBy()`, `duplicates()`, `contains(value)`, `implode(glue)`) berasal dari
+`KArray`; lihat README j-kompact. Nilai dibandingkan longgar dengan `==` (`==` PHP), kecuali method-nya strict.
+
+⚠ Beda dari Laravel:
+- `Collection` adalah daftar, jadi key-nya adalah indeks. `except(keys)` membuang indeks, dan hasilnya
+  dinomori ulang dari 0 (Laravel mempertahankan key hasil `filter`, `where`, `except`, ...). Data dengan key
+  string berupa `KObject`, dan JavaScript mengurutkan key bilangan bulat naik.
+- `sum(..., { needPrecision: true })` mengembalikan string desimal yang pas (j-kompact, big.js); Laravel tidak
+  punya opsi ini. `mode()` mengembalikan `KArray` berisi nilai, `partition` mengembalikan `Collection` berisi dua koleksi.
+- `where`, `max`, dan `min` diakhiri satu overload tambahan berbentuk signature `KArray`, supaya `Collection`
+  tetap `KArray` bagi TypeScript. Pemanggilan pada `Collection` selalu memakai bentuk Laravel, tapi lewat
+  referensi bertipe `KArray` type-nya type `KArray` (`where(key, val): T | undefined`, `max(): number`)
+  padahal hasilnya Laravel. Begitu juga `unique` dan `except`: `KArray` punya bentuknya sendiri (j-kompact
+  0.10.0) yang mengubah array di tempat.
+
+Untuk mendapatkan array dan objek biasa, isi `returnPlainObject` di koneksi, atau per query:
 
 ```ts
 await DB.table("users").options({ returnPlainObject: true }).get() // array biasa
@@ -295,14 +333,14 @@ declare module "fluent-ts" {
 
 | Deklarasi | List (`CollectionResult<T>`) | Berkunci (`KeyedResult<T>`) |
 | --- | --- | --- |
-| tidak ada (default) | `KArray<T>` | `KObject<T>` |
+| tidak ada (default) | `Collection<T>` | `KObject<T>` |
 | `true` | `T[]` | `Record<string, T>` |
-| `boolean` | `KArray<T> \| T[]` | `KObject<T> \| Record<string, T>` |
+| `boolean` | `Collection<T> \| T[]` | `KObject<T> \| Record<string, T>` |
 
-Dengan `boolean`, method array langsung bisa dipakai; untuk method KArray atau KObject, narrowing dulu:
-`if (users instanceof KArray) users.unique()`. Samakan deklarasi dengan opsinya: kalau
-`returnPlainObject: true` dipakai tanpa deklarasi, type tetap mengaku `KArray` padahal nilainya array
-biasa, dan method KArray gagal saat runtime.
+Dengan `boolean`, method array langsung bisa dipakai; untuk method Collection atau KObject, narrowing dulu:
+`if (users instanceof Collection) users.pluck("name")`. Samakan deklarasi dengan opsinya: kalau
+`returnPlainObject: true` dipakai tanpa deklarasi, type tetap mengaku `Collection` padahal nilainya array
+biasa, dan method Collection gagal saat runtime.
 
 Mengimpor j-kompact menambah method `asKArray`, `lazyFlat`, dan `delete` ke `Array.prototype`.
 
@@ -310,8 +348,8 @@ Mengimpor j-kompact menambah method `asKArray`, `lazyFlat`, dan `delete` ke `Arr
 
 Query model mengembalikan `Models` di tempat Laravel mengembalikan Eloquent Collection: `get`, `all`,
 `find([...])`, `findMany`, `findOrFail([...])`, `hydrate`, `fromQuery`, isi `chunk`/`each`, dan item paginator
-(`getCollection()`). `Models<M>` turunan `KArray<M>`, jadi tetap array dengan semua method KArray (lihat
-[Koleksi](#koleksi-karray-dan-kobject)), ditambah method Eloquent Collection di bawah. Dengan
+(`getCollection()`). `Models<M>` turunan `Collection<M>`, jadi punya semua method Collection (lihat
+[Koleksi](#koleksi)), ditambah method Eloquent Collection di bawah. Dengan
 `returnPlainObject` hasilnya tetap array biasa (type `ModelsResult<T>`, mengikuti `FluentConfig` seperti
 `CollectionResult`). `newCollection(models)` pada model adalah kaitnya: timpa untuk mengembalikan turunan `Models`.
 
@@ -327,18 +365,22 @@ posts.toQuery().update({ title: "x" })             // where id in (...); melempa
 posts.makeHidden("body").append("excerpt").toArray()
 posts.contains(2) // atau model, callback, ("title", "Hi"), ("id", ">", 1)
 posts.diff(others) // intersect, only([1, 2]), merge(others): dibandingkan lewat primary key
+posts.unique()                                     // satu model per primary key
+posts.except([1, 2])                               // tanpa model dengan key ini
+posts.map(post => post.title)                      // Collection; Models kalau semua hasilnya model
 ```
 
 Ada juga: `findOrFail`, `getDictionary` (`KObject` per key), `makeVisible`, `mergeVisible`, `mergeHidden`,
 `setVisible`, `setHidden`, `setAppends`, `withoutAppends`, `doesntContain`, `toJSON`.
 
+Seperti Eloquent 12, `unique()` dan `except` bekerja per primary key (`unique(key)` dengan field atau callback
+adalah `Collection.unique`), `map` mengembalikan `Models` hanya kalau semua hasilnya model, dan `flatMap`,
+`pluck`, `indexes` (`keys` Laravel), `zip`, `collapse`, `flatten`, serta `pad` mengembalikan `Collection` dasar.
+
 ⚠ Beda dari Laravel:
 - `find` dengan callback tetap perilaku JavaScript (`undefined` kalau tidak ada); dengan key hasilnya `null`
   kalau tidak ada, seperti `Model.find`.
-- `unique` dan `except` **tidak** ditimpa: `KArray` sudah punya (per nilai dan per field), jadi tidak
-  membandingkan primary key. Pakai `only`, `diff`, atau `getDictionary` untuk itu.
-- `filter`/`slice` dan sejenisnya mengembalikan `Models` (species array), `map` juga, walau callback-nya
-  mengembalikan bukan model; panggil `modelKeys` dan method model lain hanya pada daftar model.
+- `Models` belum punya `toBase()`; `Collection.from(models)` memberi koleksi dasar.
 - `fresh` menerima argumen relasi tapi mengabaikannya sampai relasi ada (fase 5); `load*` menyusul di sana.
 
 ## Transaksi
@@ -381,6 +423,7 @@ hal yang tidak bisa sama:
 - Path JSON memakai `.` (`options.theme`), bukan `->` seperti Laravel, di model maupun query. Di query, segmen depan yang berupa nama tabel atau alias di query itu dianggap kualifikasi (`users.options.theme`); kalau bukan, segmen pertama adalah kolom. Update ke path JSON (`json_set`) belum didukung.
 - Tanggal berupa `ZonedDateTime` Temporal, bukan Carbon; `app.timezone` diatur lewat `APP_TIMEZONE` atau `setTimezone()`.
 - Cast enum yang menerima nilai di luar enum melempar `RangeError` (PHP: `ValueError`).
+- `Collection` adalah array (`KArray` j-kompact): key-nya indeks, dan data berkunci berupa `KObject`. Lihat [Koleksi](#koleksi).
 
 Setiap perbedaan dicatat di [notes/decisions](notes/decisions) beserta alasannya.
 

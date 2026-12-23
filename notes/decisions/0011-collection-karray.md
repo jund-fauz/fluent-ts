@@ -1,7 +1,7 @@
 # 0011. Collection adalah `KArray`, hasil berkunci `KObject`
 
 - Tanggal: 2026-12-20
-- Status: Diterima (keputusan pengguna)
+- Status: Digantikan oleh [0021](0021-collection-di-fluent-ts.md) (sebelumnya: diterima, keputusan pengguna)
 
 ## Konteks
 

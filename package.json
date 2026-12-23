@@ -3,6 +3,7 @@
   "module": "src/main.ts",
   "exports": {
     ".": "./src/main.ts",
+    "./array": "./src/Support/Array/Collection.ts",
     "./bun": "./src/Drivers/BunDriver.ts"
   },
   "bin": {
@@ -26,7 +27,7 @@
   },
   "dependencies": {
     "@boringnode/pluralize": "0.1.*",
-    "@jund-fauz/j-kompact": "npm:@jsr/jund-fauz__j-kompact@^0.13.0",
+    "@jund-fauz/j-kompact": "npm:@jsr/jund-fauz__j-kompact@^0.14.0",
     "temporal-polyfill": "^1.0.9"
   }
 }

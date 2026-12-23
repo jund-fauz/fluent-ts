@@ -8,7 +8,7 @@ export { Attribute, attribute, type AttributeGetter, type AttributeSetter } from
 export type { Castable, Caster, CasterClass, CastsAttributes, CastsInboundAttributes, CastType, EnumLike, SerializesCastableAttributes } from "./Eloquent/Casts/CastsAttributes.ts"
 export { AsArrayObject, AsCollection, AsEncryptedArrayObject, AsEncryptedCollection } from "./Eloquent/Casts/ClassCasts.ts"
 export { MassAssignmentException, MissingAttributeException, ModelNotFoundException } from "./Eloquent/Exceptions.ts"
-export { Models, type ModelsResult } from "./Eloquent/Models.ts"
+export { Models, type MappedModels, type ModelsResult } from "./Eloquent/Models.ts"
 export { Model, type Attributes, type ForwardedStatics, type ModelStatic } from "./Eloquent/Model.ts"
 export {
     Builder as QueryBuilder, JoinClause, operators, type AnyBuilder, type CollectionResult, type FluentConfig, type KeyedResult, type OperatorArgs, type QueryWhereArgs, type WhereValue,
@@ -22,6 +22,7 @@ export { LengthAwarePaginator, type PaginationLink } from "./Pagination/LengthAw
 export { Paginator } from "./Pagination/Paginator.ts"
 export { supports, type Dialect, type Feature } from "./Query/Dialect.ts"
 export { Grammar, grammarFor, type CompiledStatement, MariaDbGrammar, MySqlGrammar, PostgresGrammar, SQLiteGrammar } from "./Query/Grammars/index.ts"
+export { Collection, collect } from "./Support/Array/Collection.ts"
 export { Str } from "./Support/Str.ts"
 export { asDateTime, formatDate, getTimezone, serializeDate, setTimezone } from "./Support/Date.ts"
 export { DecryptException, Encrypter, MissingAppKeyException, type Cipher } from "./Support/Encrypter.ts"

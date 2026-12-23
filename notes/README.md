@@ -31,7 +31,7 @@ Jebakan yang sudah pernah ditemui (bun, Windows, shell, driver database) dicatat
 | [0008](decisions/0008-atribut-model-lewat-proxy.md) | Atribut model lewat Proxy per instance | Diterima |
 | [0009](decisions/0009-query-builder-fase-1.md) | Query Builder lengkap (fase 1) | Diterima |
 | [0010](decisions/0010-model-inti-fase-2.md) | Model inti dan builder model (fase 2) | Diterima |
-| [0011](decisions/0011-collection-karray.md) | Collection adalah `KArray`, hasil berkunci `KObject` | Diterima |
+| [0011](decisions/0011-collection-karray.md) | Collection adalah `KArray`, hasil berkunci `KObject` | Digantikan oleh 0021 |
 | [0012](decisions/0012-static-model-diteruskan-otomatis.md) | Method statis model diteruskan otomatis | Diterima |
 | [0013](decisions/0013-type-hasil-union-plain.md) | Type hasil list/berkunci memasukkan versi plain | Digantikan 0014 |
 | [0014](decisions/0014-fluentconfig-module-augmentation.md) | Type hasil mengikuti `FluentConfig` (module augmentation) | Diterima |
@@ -40,12 +40,14 @@ Jebakan yang sudah pernah ditemui (bun, Windows, shell, driver database) dicatat
 | [0017](decisions/0017-cast-accessor-serialisasi-fase-3.md) | Cast, accessor/mutator, dan serialisasi (fase 3) | Diterima |
 | [0018](decisions/0018-uji-banding-laravel-asli.md) | Perilaku dibandingkan dengan Laravel asli (PHP lokal atau Codespace) | Diterima |
 | [0019](decisions/0019-path-json-pakai-titik.md) | Path JSON memakai `.` (model dan query builder) | Diterima |
-| [0020](decisions/0020-models-collection.md) | `Models`: koleksi model (padanan Eloquent Collection) turunan `KArray` | Diterima (nama dan `find` dari pengguna), dua nama menunggu keputusan |
+| [0020](decisions/0020-models-collection.md) | `Models`: koleksi model (padanan Eloquent Collection) turunan `KArray` | Diterima (nama dan `find` dari pengguna); `unique`/`except`/`map` diputuskan di 0021 |
+| [0021](decisions/0021-collection-di-fluent-ts.md) | `Collection` milik fluent-ts di antara `KArray` dan `Models` (menggantikan 0011) | Diterima |
 
 ## Rencana
 
 - [Perilaku Eloquent (Laravel)](rencana-eloquent.md): langkah migrasi kode supaya perilaku fluent-ts sama dengan Eloquent, per fase.
 - [Rencana fase 4: Collection](rencana-fase-4-collection.md): method Collection Laravel di `KArray`/`KObject` dan class `Models`; menunggu keputusan nama yang bentrok.
+- [Rencana pemisahan Collection](rencana-collection.md): `KArray` (j-kompact 0.14.0) → `Collection` → `Models`; tabel per method, masalah TypeScript (prototipe overload), dan pertanyaan untuk pengguna. Keputusan finalnya di [0021](decisions/0021-collection-di-fluent-ts.md).
 - [Rencana fase 4b: driver Google Sheets](rencana-driver-sheets.md): rancangan driver, batasan Sheets API (payload 2 MB disarankan, 180 detik, kuota), dan lingkungan tes.
 - [Rencana website dokumentasi](rencana-website-dokumentasi.md): stack, warna, tata letak per fase, domain, dan hal yang menunggu keputusan.
 

@@ -1,6 +1,6 @@
 # 0020: `Models`, koleksi model turunan `KArray`
 
-Tanggal: 2026-12-21. Status: diterima (nama `Models` dan `find` dua bentuk adalah keputusan pengguna, [rencana fase 4](../rencana-fase-4-collection.md)); `unique` dan `except` menunggu keputusan pengguna.
+Tanggal: 2026-12-21. Status: diterima (nama `Models` dan `find` dua bentuk adalah keputusan pengguna, [rencana fase 4](../rencana-fase-4-collection.md)); `unique` dan `except` menunggu keputusan pengguna. **Diperbarui 2026-12-23:** `Models` sekarang turunan `Collection`; `unique`/`except` per primary key dan `map`/`flatMap` diputuskan di [0021](0021-collection-di-fluent-ts.md).
 
 ## Konteks
 
