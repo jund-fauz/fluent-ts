@@ -10,7 +10,7 @@ import { QueryException, UniqueConstraintViolationException } from "./QueryExcep
 /** Settings of a connection that are not part of the driver. */
 export type ConnectionOptions = {
     /**
-     * Return plain arrays and objects instead of `KArray` (lists, Laravel's Collection) and `KObject`
+     * Return plain arrays and objects instead of `Collection` (lists, Laravel's Collection) and `KObject`
      * (keyed results, such as `pluck(column, key)`). A query can override it with `options()`.
      * Default `false`.
      */

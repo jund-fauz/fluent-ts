@@ -1,4 +1,5 @@
-import { KArray, KObject } from "@jund-fauz/j-kompact"
+import { KObject } from "@jund-fauz/j-kompact"
+import { Collection } from "../Support/Array/Collection.ts"
 import type { Connection, ConnectionOptions } from "../Database/Connection.ts"
 import type { Row } from "../Database/Driver.ts"
 import { Expression } from "../Database/Expression.ts"
@@ -29,13 +30,13 @@ export interface FluentConfig {}
 export type PlainSetting = FluentConfig extends { returnPlainObject: infer P } ? P : false
 
 /**
- * A list result, Laravel's Collection: a `KArray` (decision 0011), or a plain array when
+ * A list result, Laravel's Collection: a {@link Collection} (decision 0021), or a plain array when
  * `FluentConfig` declares `returnPlainObject: true`. Declared `boolean`, it is either one, so narrow
- * with `instanceof KArray` (or `.asKArray()`) before KArray methods.
+ * with `instanceof Collection` before Collection methods.
  */
 export type CollectionResult<T> = [PlainSetting] extends [true] ? T[]
-    : [PlainSetting] extends [false] ? KArray<T>
-    : KArray<T> | T[]
+    : [PlainSetting] extends [false] ? Collection<T>
+    : Collection<T> | T[]
 
 /** A keyed result: a `KObject`, or a plain object per `FluentConfig`, like {@link CollectionResult}. */
 export type KeyedResult<T> = [PlainSetting] extends [true] ? Record<string, T>
@@ -170,7 +171,7 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
         return this
     }
 
-    /** Whether results are plain arrays and objects instead of `KArray` and `KObject`. */
+    /** Whether results are plain arrays and objects instead of `Collection` and `KObject`. */
     returnsPlainObjects(): boolean {
         return this.queryOptions.returnPlainObject ?? this.connection.options.returnPlainObject ?? false
     }
@@ -924,7 +925,7 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
     // Reading
 
     /**
-     * The rows as a `KArray`, fluent-ts's Collection (decision 0011), or a plain array with
+     * The rows as a `Collection` (decision 0021), or a plain array with
      * `returnPlainObject`; a row is a plain object, like Laravel's `stdClass`.
      */
     async get(columns: Column[] = ['*']): Promise<CollectionResult<TRow>> {
@@ -1510,10 +1511,10 @@ export class Builder<TRow = Row, TWhere extends unknown[] = QueryWhereArgs> {
         return this.onceWithColumns(columns, () => this.runSelect())
     }
 
-    /** A list as Laravel's Collection: a `KArray`, or the array itself with `returnPlainObject`. */
+    /** A list as Laravel's Collection: a `Collection`, or the array itself with `returnPlainObject`. */
     protected collect<T>(items: T[]): CollectionResult<T> {
         // The type follows FluentConfig, which the app keeps in step with its runtime option.
-        return (this.returnsPlainObjects() ? items : KArray.from(items)) as CollectionResult<T>
+        return (this.returnsPlainObjects() ? items : Collection.from(items)) as CollectionResult<T>
     }
 
     /** A keyed result as a `KObject`, or the object itself with `returnPlainObject`. */

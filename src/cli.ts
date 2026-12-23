@@ -13,7 +13,7 @@ make:model options:
 
 config:types options (result types for the returnPlainObject option):
   --plain         Every connection sets returnPlainObject: lists are T[], keyed results plain objects
-  --mixed         Only some connections set it: results are KArray | T[] and KObject | plain object
+  --mixed         Only some connections set it: results are Collection | T[] and KObject | plain object
   --path <file>   Declaration file to write (default: src/fluent.d.ts)
 
 Common options:

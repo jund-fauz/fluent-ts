@@ -1,5 +1,6 @@
 /// <reference lib="esnext.temporal" />
 import { KArray, KObject } from "@jund-fauz/j-kompact"
+import { Collection } from "../Support/Array/Collection.ts"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { DB, type DatabaseManager } from "../Database/DatabaseManager.ts"
 import type { Connection } from "../Database/Connection.ts"
@@ -54,7 +55,7 @@ function normalizeCastResponse(key: string, value: unknown): Row {
     return plain ? value as Row : { [key]: value }
 }
 
-/** Laravel's `Arrayable`: a `KArray`/`KObject` becomes a plain array/object, a value with `toArray()` (a model, a paginator) its array. */
+/** Laravel's `Arrayable`: a `KArray` (a `Collection`)/`KObject` becomes a plain array/object, a value with `toArray()` (a model, a paginator) its array. */
 function toArrayable(value: unknown): unknown {
     if (value instanceof KArray) {
         return [...value]
@@ -169,7 +170,7 @@ abstract class BaseModel {
 
     /**
      * Attribute casts, Laravel's `$casts`: `int`, `float`, `decimal:2`, `string`, `bool`, `array`/`json`/`object`,
-     * `collection` (a `KArray`), `date`/`datetime`/`immutable_datetime` (Temporal `ZonedDateTime`, optionally
+     * `collection` (a `Collection`), `date`/`datetime`/`immutable_datetime` (Temporal `ZonedDateTime`, optionally
      * `datetime:Y-m-d` for serialization), `timestamp`, `encrypted` (and `encrypted:array`, ...), a TypeScript
      * enum, or a cast class (`CastsAttributes`, `Castable`, `[Class, ...args]`).
      */
@@ -909,7 +910,7 @@ abstract class BaseModel {
             case 'collection': {
                 const data = fromJson(value)
 
-                return Array.isArray(data) ? KArray.from(data) : new KObject((data ?? {}) as Record<string, unknown>)
+                return Array.isArray(data) ? Collection.from(data) : new KObject((data ?? {}) as Record<string, unknown>)
             }
             case 'date':
             case 'immutable_date':
