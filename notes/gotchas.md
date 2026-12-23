@@ -86,3 +86,6 @@ Baca file ini sebelum mulai kerja, supaya masalah yang sama tidak dipecahkan ula
 
 - **`neon connection-string` gagal "Not signed in ... no terminal to start a browser sign-in".** Jalankan `neon login` di latar belakang, ambil Auth URL dari output-nya, dan buka di browser pengguna (lihat jebakan `&` di atas). Tunggu sampai proses `neon login` selesai.
 - **Jangan menampilkan connection string.** Simpan langsung ke `.env.test.local` dari variabel shell, dan samarkan password di log (`sed 's/:[^:@/]*@/:***@/g'`).
+
+- **Service account Google tidak bisa membuat spreadsheet sendiri** (`403 The caller does not have permission` di `POST /v4/spreadsheets`), karena tidak punya kuota Drive. Buat spreadsheet di Drive pengguna, lalu share ke email service account.
+- **Toolkit Google Drive di Composio tidak melihat file buatan toolkit Google Sheets** (404 "File not found"), karena izin aksesnya terpisah per aplikasi. Share file lewat `composio proxy https://www.googleapis.com/drive/v3/files/<id>/permissions --toolkit googlesheets --method POST`.
