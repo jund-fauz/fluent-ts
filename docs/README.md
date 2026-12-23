@@ -6,6 +6,7 @@ Landing page dan dokumentasi fluent-ts, di `https://fluent-ts.jundfauz.studio`. 
 - Halaman dokumentasi ada di `src/content/docs/docs/` (Indonesia) dan `src/content/docs/en/docs/` (Inggris). Tiap halaman harus ada di kedua bahasa dengan nama file yang sama; sidebar ada di `astro.config.ts`.
 - Label "Sejak versi" diatur dari `src/versions.ts`. Isi nomor versinya setelah rilis pertama.
 - Warna hanya palet A (`#3178C6`, `#1E2A3A`, `#F7DF1E`, putih), rata tanpa gradasi, opacity, atau bayangan. `tests/source.test.ts` menjaganya.
+- Tema terang dan gelap, default mengikuti sistem. Pilihannya disimpan di `localStorage` `starlight-theme` dan dipakai bersama landing (`src/components/ThemeScript.astro`) dan dokumentasi (bawaan Starlight).
 - Contoh kode harus ada di `src/` fluent-ts. Jangan mendokumentasikan fitur yang belum dibuat; pakai halaman penanda "Segera hadir".
 
 ```sh

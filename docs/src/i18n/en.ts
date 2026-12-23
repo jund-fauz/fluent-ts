@@ -19,6 +19,7 @@ export const en: Copy = {
     switchTo: 'Bahasa Indonesia',
     github: 'GitHub',
   },
+  theme: { label: 'Select theme', auto: 'Auto', light: 'Light', dark: 'Dark' },
   hero: {
     title: 'Eloquent for TypeScript.',
     body: "A query builder and ORM that works like Laravel's Eloquent: the same method names, arguments, defaults and results, with types for your models' columns. Bun first, with SQLite, MariaDB and PostgreSQL.",

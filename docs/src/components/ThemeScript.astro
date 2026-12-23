@@ -1,0 +1,35 @@
+---
+// Tema landing. Kunci dan nilainya sama dengan ThemeSelect Starlight ('light', 'dark', atau '' untuk
+// otomatis), jadi pilihan di landing berlaku juga di dokumentasi dan sebaliknya. Dipasang di <head>,
+// sesudah meta theme-color, supaya tidak ada kedipan.
+---
+<script is:inline>
+  (() => {
+    const key = 'starlight-theme';
+    const system = matchMedia('(prefers-color-scheme: light)');
+    const parse = (value) => (value === 'light' || value === 'dark' ? value : 'auto');
+    const load = () => {
+      try { return parse(localStorage.getItem(key)); } catch { return 'auto'; }
+    };
+    let choice = load();
+    const apply = () => {
+      const theme = choice === 'auto' ? (system.matches ? 'light' : 'dark') : choice;
+      document.documentElement.dataset.theme = theme;
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#1E2A3A' : '#3178C6');
+      document.querySelectorAll('select[data-theme-select]').forEach((s) => { s.value = choice; });
+    };
+    const reload = () => { choice = load(); apply(); };
+    apply();
+    system.addEventListener('change', apply);
+    addEventListener('DOMContentLoaded', apply);
+    // Diubah di tab lain, atau halaman dipulihkan dari cache tombol "kembali".
+    addEventListener('storage', reload);
+    addEventListener('pageshow', (e) => { if (e.persisted) reload(); });
+    addEventListener('change', (e) => {
+      if (!e.target.matches?.('select[data-theme-select]')) return;
+      choice = parse(e.target.value);
+      try { localStorage.setItem(key, choice === 'auto' ? '' : choice); } catch {}
+      apply();
+    });
+  })();
+</script>
