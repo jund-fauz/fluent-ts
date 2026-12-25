@@ -56,3 +56,4 @@ Jebakan yang sudah pernah ditemui (bun, Windows, shell, driver database) dicatat
 - [2026-12-20](journal/2026-12-20.md): Builder, `make:model`, koneksi `Bun.sql`, tes ke Neon dan Layerbase, fase 0 rencana Eloquent.
 - [2026-12-21](journal/2026-12-21.md): Fase 4, class `Models`.
 - [2026-12-24](journal/2026-12-24.md): Mode gelap situs dokumentasi mengikuti sistem.
+- [2026-12-25](journal/2026-12-25.md): Sampel Sheets kedua dan 13 file perwakilan dari salinan folder kerja: tab per hari, banyak tabel per tab, stempel waktu iteratif, file baca saja.
